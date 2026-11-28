@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {filterActivity,lenderPrimaryAction,lenderSummary,rangeCutoff,eventCount} from '../src/api/lenderActivity.ts';
 
 const loan=(id,state='DISBURSED',property_id='f6169750-4676-4e99-887f-2bc5471bd518')=>({
- id,borrower_id:'00000000-0000-4000-8000-000000000003',property_id,asset_class:'ANSH',quantity:10,
+ id,borrower_id:'00000000-0000-4000-8000-000000000003',property_id,asset_class:'ANSH',quantity:10,state,
  unit_value_minor:'100000',ltv_percent:60,annual_rate_bps:1200,term_months:12,lender_id:'axim-bank',
  type:'SIMULATED_FINANCING',simulated:true,on_chain_lock:false,reservation_active:state==='DISBURSED'||state==='REPAID',
  collateral_value_minor:'1000000',principal_minor:'600000',interest_minor:'72000',repayment_minor:'672000',
