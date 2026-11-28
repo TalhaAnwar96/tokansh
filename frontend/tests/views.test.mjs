@@ -159,7 +159,7 @@ test('income view separates projections and empty local payout history without i
 test('research distinguishes illustrative assumptions from sourced ledger observations',()=>{
  const html=renderInvestment(AssetResearch);
  assert.match(html,/curated scenario/);assert.match(html,/No guaranteed buyer|no guaranteed buyer/);
- assert.match(html,/Configured property reference/);assert.match(html,/Curated demonstration labels/);
+ assert.match(html,/Configured property reference/);assert.match(html,/Curated property labels/);
  assert.match(html,/no independent appraisal|independent appraisal/);assert.match(html,/Explainable investment insights/);
 });
 
@@ -168,7 +168,7 @@ test('investor loan details never render lender decisions; lender receives state
  const investor=renderToStaticMarkup(h(LoanDetails,{loan:base,onAction:()=>{},role:'INVESTOR'}));
  assert.doesNotMatch(investor,/Simulate approval|Reject application|Simulate disbursement/);
  const lender=renderToStaticMarkup(h(LoanDetails,{loan:base,onAction:()=>{},role:'LENDER',canRepay:false}));
- assert.match(lender,/Simulate approval/);assert.match(lender,/Reject application/);assert.doesNotMatch(lender,/Simulate full repayment/);
+ assert.match(lender,/Approve &amp; reserve|Approve & reserve/);assert.match(lender,/Reject application/);assert.doesNotMatch(lender,/Simulate full repayment/);
 });
 
 const {default:App}=await import('../src/App.tsx');

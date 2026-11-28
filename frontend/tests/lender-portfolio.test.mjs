@@ -4,14 +4,14 @@ import {chartBuckets,filterFunded,interestReceived,lenderMetrics,principalRecove
 
 const base=(id,state)=>({
  id,borrower_id:'00000000-0000-4000-8000-000000000003',property_id:'f6169750-4676-4e99-887f-2bc5471bd518',asset_class:'ANSH',quantity:10,
- unit_value_minor:'100000',ltv_percent:60,annual_rate_bps:1200,term_months:12,lender_id:'axim-bank',type:'SIMULATED_FINANCING',simulated:true,on_chain_lock:false,reservation_active:state==='DISBURSED',
+ unit_value_minor:'100000',ltv_percent:60,annual_rate_bps:1200,term_months:12,lender_id:'axim-bank',type:'SIMULATED_FINANCING',simulated:true,on_chain_lock:false,reservation_active:state==='DISBURSED'||state==='REPAID',
  collateral_value_minor:'1000000',principal_minor:'600000',interest_minor:'72000',repayment_minor:'672000',outstanding_principal_minor:state==='DISBURSED'?'600000':'0',amount_due_minor:state==='DISBURSED'?'672000':'0',
  created_at:'2026-11-20T10:00:00Z',updated_at:'2026-11-23T10:00:00Z',assessment:null,
  timeline:[
   {state:'APPLIED',timestamp:'2026-11-20T10:00:00Z',actor_role:'INVESTOR',simulated:true},
   {state:'APPROVED',timestamp:'2026-11-21T10:00:00Z',actor_role:'LENDER',simulated:true},
-  ...(state==='DISBURSED'?[{state:'DISBURSED',timestamp:'2026-11-22T10:00:00Z',actor_role:'LENDER',simulated:true}]:[]),
-  ...(state==='REPAID'?[{state:'DISBURSED',timestamp:'2026-11-22T10:00:00Z',actor_role:'LENDER',simulated:true},{state:'REPAID',timestamp:'2026-11-23T10:00:00Z',actor_role:'INVESTOR',simulated:true}]:[])
+  ...(['DISBURSED','REPAID'].includes(state)?[{state:'DISBURSED',timestamp:'2026-11-22T10:00:00Z',actor_role:'LENDER',simulated:true}]:[]),
+  ...(state==='REPAID'?[{state:'REPAID',timestamp:'2026-11-23T10:00:00Z',actor_role:'INVESTOR',simulated:true}]:[])
  ]
 });
 
