@@ -125,6 +125,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .premium-app .lender-activity{width:100%;max-width:none;margin:0}.premium-app .lender-activity-header{align-items:center;margin-bottom:.9rem}.premium-app .lender-activity-header>p{margin:0;color:var(--premium-muted);font-size:.88rem}.premium-app .lender-activity-header h1,.premium-app .lender-activity-kicker{display:none}
 @media(max-width:900px){.premium-app .lender-activity-header{align-items:flex-start;flex-direction:column}}
 @media(max-width:520px){.premium-app .lender-drawer-scroll{padding:.9rem}.premium-app .lender-drawer-header,.premium-app .lender-drawer-footer{padding-left:.9rem;padding-right:.9rem}.premium-app .lender-drawer-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.premium-app .lender-drawer-content dd{max-width:58%}.premium-app .lender-drawer-footer{align-items:stretch;flex-direction:column}.premium-app .lender-drawer-muted{margin-right:0}.premium-app .lender-drawer-primary,.premium-app .lender-drawer-secondary{justify-content:center;text-align:center}}
+.premium-app .lender-drawer-backdrop{z-index:0}
+.premium-app .lender-drawer{z-index:1}
 
 /* Lender dashboard and loan portfolio */
 .premium-app .lender-screen{width:100%;min-width:0}
