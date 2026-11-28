@@ -43,10 +43,10 @@ export function Shell(){
     <button className="text-[#f5d78e] lg:hidden" onClick={()=>setOpen(false)} aria-label="Close navigation"><X size={20}/></button>
    </div>
    <div className="relative z-10 overflow-y-auto px-3 py-5">
-    {!collapsed&&<p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-[#a5afbd]">{role==='LENDER'?'Lender workspace':'Investment workspace'}</p>}
+    {!collapsed&&role!=='LENDER'&&<p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-[#a5afbd]">Investment workspace</p>}
     {items.map(item=>{
       const section=item.section!==current;current=item.section;const Icon=item.icon;
-      return <div key={item.to}>{section&&!collapsed&&<p className="mb-2 mt-5 px-3 text-[10px] font-bold uppercase tracking-[.16em] text-[#8b96a6]">{item.section}</p>}
+       return <div key={item.to}>{section&&!collapsed&&!(role==='LENDER'&&item.section==='Lender Workspace')&&<p className="mb-2 mt-5 px-3 text-[10px] font-bold uppercase tracking-[.16em] text-[#8b96a6]">{item.section}</p>}
        <NavLink to={item.to} onClick={()=>setOpen(false)} className={({isActive})=>'premium-nav-link mb-1 flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium '+(isActive?'text-white':'')} data-active={location.pathname===item.to?'true':'false'} title={collapsed?item.label:undefined}><Icon className="shrink-0" size={18}/>{!collapsed&&item.label}</NavLink>
       </div>;
     })}
