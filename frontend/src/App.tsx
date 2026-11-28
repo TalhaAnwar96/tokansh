@@ -15,6 +15,7 @@ import {Overview,Portfolio} from './pages/Overview';
 import {Registry,Issuance,Marketplace} from './pages/RealEstate';
 import {Collateral,Lending} from './pages/Finance';
 import {Distributions,Audit,Intelligence,System} from './pages/Supporting';
+import {LenderDashboard,LoanPortfolio} from './pages/Lender';
 
 /** UI navigation only. Production identity and authorization belong to Python APIs. */
 function RequireDemoSession(){
@@ -96,6 +97,8 @@ export default function App(){
     <Route path="/marketplace" element={<Guard roles={['ISSUER','INVESTOR']}><Marketplace/></Guard>}/>
     <Route path="/portfolio" element={<Guard roles={['INVESTOR']}><PortfolioWorkspace/></Guard>}/>
     <Route path="/transactions" element={<Activity/>}/>
+    <Route path="/lender-dashboard" element={<Guard roles={['LENDER']}><LenderDashboard/></Guard>}/>
+    <Route path="/lender-portfolio" element={<Guard roles={['LENDER']}><LoanPortfolio/></Guard>}/>
     <Route path="/intelligence" element={<Guard roles={['ISSUER','INVESTOR']}><Intelligence/></Guard>}/>
     <Route path="/collateral" element={<Guard roles={['INVESTOR','LENDER']}><Collateral/></Guard>}/>
     <Route path="/lending" element={<Guard roles={['INVESTOR','LENDER']}><Lending/></Guard>}/>

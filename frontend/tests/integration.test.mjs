@@ -29,7 +29,7 @@ test('connected mode has no preview holdings or history at any scenario phase',(
   assert.equal(screenIntegrated('real',path),false);
   assert.equal(screenIntegrated('preview',path),true);
  }
- for(const path of ['/wallet','/properties','/registry','/transactions','/overview','/marketplace','/portfolio','/collateral','/lending','/distributions','/intelligence'])assert.equal(screenIntegrated('real',path),true);
+ for(const path of ['/wallet','/properties','/registry','/transactions','/overview','/marketplace','/portfolio','/collateral','/lending','/lender-dashboard','/lender-portfolio','/distributions','/intelligence'])assert.equal(screenIntegrated('real',path),true);
  assert.equal(screenIntegrated('real','/system'),true);
  assert.equal(screenIntegrated('real','/System/'),true);
  assert.equal(screenIntegrated('real','/system/history'),false);

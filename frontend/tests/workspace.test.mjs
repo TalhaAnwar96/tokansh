@@ -7,7 +7,7 @@ const entry={id:'cash-1',kind:'DEMO_FUNDS',amount_minor:'100',balance_after_mino
 function storage(){const data=new Map();return {getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};}
 test('two login workspaces, distinct landing pages and state-specific decisions',()=>{
  assert.deepEqual(workspaceRoles.map(r=>r.role),['INVESTOR','LENDER']);
- assert.equal(landing('INVESTOR'),'/overview');assert.equal(landing('LENDER'),'/lending');
+ assert.equal(landing('INVESTOR'),'/overview');assert.equal(landing('LENDER'),'/lender-dashboard');
  for(const state of ['APPLIED','ASSESSED','APPROVED'])assert.deepEqual(loanActions('INVESTOR',state),[]);
  assert.deepEqual(loanActions('LENDER','ASSESSED'),['approve','reject']);assert.deepEqual(loanActions('LENDER','DISBURSED'),[]);
  assert.deepEqual(loanActions('INVESTOR','DISBURSED'),['repay']);assert.deepEqual(loanActions('INVESTOR','REPAID'),['release']);

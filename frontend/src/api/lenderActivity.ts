@@ -2,7 +2,7 @@ import type {FinanceState,Loan} from './financing.ts';
 
 export type ActivityFilter='ALL'|'PENDING'|'APPROVED'|'DISBURSED'|'CLOSED'|'REJECTED';
 export type ActivityRange='7'|'30'|'90'|'ALL';
-export type ActivityProperty={name?:string;location?:string;ansh_symbol?:string};
+export type ActivityProperty={name?:string;location?:string;category?:string;ansh_symbol?:string};
 
 export function statusCategory(state:FinanceState):Exclude<ActivityFilter,'ALL'>{
  if(state==='APPLIED'||state==='ASSESSED')return 'PENDING';

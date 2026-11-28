@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {NavLink,Outlet,useLocation,useNavigate} from 'react-router-dom';
-import {Activity,BarChart3,Building2,ChevronLeft,ChevronRight,Compass,FileClock,HandCoins,Landmark,LayoutDashboard,LogOut,Menu,UserCircle,Wallet,X} from 'lucide-react';
+import {Activity,BarChart3,Building2,ChevronLeft,ChevronRight,Compass,FileClock,HandCoins,Landmark,LayoutDashboard,Layers3,LogOut,Menu,UserCircle,Wallet,X} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
 import type {Role} from '../demo/scenario';
 import {phases} from '../demo/scenario';
@@ -14,10 +14,14 @@ const nav:MenuItem[]=[
  {to:'/portfolio',label:'My Portfolio',icon:Wallet,roles:['INVESTOR'],section:'Invest'},
  {to:'/collateral',label:'Borrow Against ANSH',icon:Landmark,roles:['INVESTOR'],section:'Liquidity'},
  {to:'/wallet',label:'Cash Wallet',icon:HandCoins,roles:['INVESTOR'],section:'Liquidity'},
- {to:'/lending',label:'Application Review',icon:Landmark,roles:['LENDER'],section:'Institution'},
- {to:'/transactions',label:'Activity',icon:FileClock,roles:['INVESTOR','LENDER'],section:'Insights'},
+ {to:'/lender-dashboard',label:'Dashboard',icon:LayoutDashboard,roles:['LENDER'],section:'Lender Workspace'},
+ {to:'/lending',label:'Application Review',icon:Landmark,roles:['LENDER'],section:'Lender Workspace'},
+ {to:'/lender-portfolio',label:'Loan Portfolio',icon:Layers3,roles:['LENDER'],section:'Lender Workspace'},
+ {to:'/transactions',label:'Activity',icon:FileClock,roles:['LENDER'],section:'Lender Workspace'},
+ {to:'/transactions',label:'Activity',icon:FileClock,roles:['INVESTOR'],section:'Insights'},
  {to:'/intelligence',label:'Asset Research',icon:BarChart3,roles:['INVESTOR'],section:'Insights'},
- {to:'/system',label:'System Status',icon:Activity,roles:['INVESTOR','LENDER'],section:'Insights'}
+ {to:'/system',label:'System Status',icon:Activity,roles:['INVESTOR'],section:'Insights'},
+ {to:'/system',label:'System Status',icon:Activity,roles:['LENDER'],section:'System'}
 ];
 export function Shell(){
  const {role,session,logout,phase,setPhase,mode}=useApp();
@@ -35,11 +39,11 @@ export function Shell(){
   {open&&<button className="fixed inset-0 z-30 bg-black/70 lg:hidden" aria-label="Close navigation" onClick={()=>setOpen(false)}/>}
   <aside id="workspace-navigation" aria-label="Workspace navigation" className={'premium-sidebar fixed inset-y-0 left-0 z-40 flex flex-col text-white transition-all duration-200 lg:sticky lg:top-0 lg:h-screen '+(open?'visible translate-x-0':'invisible -translate-x-full lg:visible lg:translate-x-0')+' '+(collapsed?'w-20':'w-64')}>
    <div className="flex h-[7.4rem] items-center justify-between border-b border-white/10 px-5">
-    <NavLink to="/overview" className="flex min-w-0 items-center gap-3" onClick={()=>setOpen(false)}><img className="premium-logo" src="/images/tokansh-logo.png" alt="TokANSH" /></NavLink>
+    <NavLink to={role==='LENDER'?'/lender-dashboard':'/overview'} className="flex min-w-0 items-center gap-3" onClick={()=>setOpen(false)}><img className="premium-logo" src="/images/tokansh-logo.png" alt="TokANSH" /></NavLink>
     <button className="text-[#f5d78e] lg:hidden" onClick={()=>setOpen(false)} aria-label="Close navigation"><X size={20}/></button>
    </div>
    <div className="relative z-10 overflow-y-auto px-3 py-5">
-    {!collapsed&&<p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-[#a5afbd]">Investment workspace</p>}
+    {!collapsed&&<p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-[#a5afbd]">{role==='LENDER'?'Lender workspace':'Investment workspace'}</p>}
     {items.map(item=>{
       const section=item.section!==current;current=item.section;const Icon=item.icon;
       return <div key={item.to}>{section&&!collapsed&&<p className="mb-2 mt-5 px-3 text-[10px] font-bold uppercase tracking-[.16em] text-[#8b96a6]">{item.section}</p>}
