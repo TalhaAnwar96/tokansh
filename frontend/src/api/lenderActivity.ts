@@ -12,6 +12,10 @@ export function statusCategory(state:FinanceState):Exclude<ActivityFilter,'ALL'>
  return 'REJECTED';
 }
 
+export function lenderPrimaryAction(state:FinanceState):string{
+ return ({APPLIED:'Review Application',ASSESSED:'Review Application',APPROVED:'Disburse Loan',DISBURSED:'Monitor Loan',REPAID:'View Release Status',RELEASED:'',REJECTED:''} as Record<FinanceState,string>)[state];
+}
+
 export function rangeCutoff(range:ActivityRange,now=Date.now()):number|null{
  if(range==='ALL')return null;
  return now-Number(range)*24*60*60*1000;

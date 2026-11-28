@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Link} from 'react-router-dom';
+import {Link,useSearchParams} from 'react-router-dom';
 import {ArrowRight,Check,Landmark,RefreshCw} from 'lucide-react';
 import {useApp} from '../app/context';
 import {useInvestor} from '../app/investor';
@@ -17,6 +17,7 @@ import {LoanDetails,ReservationNotice} from './Financing';
 import {propertyImageFor} from '../demo/propertyImages';
 export function FinancingStudio(){
  const {session}=useApp(),{portfolio}=useInvestor(),institution=session?.organization_id||'',catalogue=useLenders();
+ const [params]=useSearchParams();
  const eligibleProperties=portfolio.data?.items.filter(item=>item.observation_status==='AVAILABLE'&&item.owned_units!==null&&item.owned_units>0)||[];
  const [selectedPropertyId,setSelectedPropertyId]=useState('');
  useEffect(()=>{if(!selectedPropertyId&&eligibleProperties[0])setSelectedPropertyId(eligibleProperties[0].property_id);},[eligibleProperties,selectedPropertyId]);
@@ -38,6 +39,7 @@ export function FinancingStudio(){
  const principal=(loans.data||[]).reduce((sum,l)=>sum+BigInt(l.outstanding_principal_minor),0n);
  async function confirm(){if(review==='apply'&&command){const loan=await apply(command);setSelected(loan.id);setStep(4);}else if(current&&review)await action(current.id,review);setReview(null);}
  const institutionValid=isLender?!!institution:!!catalogue.data?.some(l=>l.id===institution);
+ useEffect(()=>{const requested=params.get('application');if(requested&&loans.data?.some(loan=>loan.id===requested))setSelected(requested);},[params,loans.data]);
  return <><SectionHeading title={isLender?'Application Review':'Liquidity, without selling'} description={isLender?'Your institution’s financing workspace · decisions and funds are application records.':'Put your ANSH holdings to work. Compare illustrative lender offers and track your request.'} action={<Button variant="secondary" disabled={loans.isFetching||mutation.isPending} onClick={refresh}><RefreshCw size={15}/> Refresh</Button>}/>
  {isLender?<><Card title="Institution workspace" description="Organization is bound to the authenticated backend session. Switching lenders requires logout."><div className="rounded-lg border border-slate-200 bg-slate-50 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Authenticated lender</p><p className="mt-1 font-semibold text-[#102B4E]">{institution||'Unavailable'}</p></div></Card><div className="my-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Pending review" value={String(loans.data?.filter(l=>['APPLIED','ASSESSED'].includes(l.state)).length??'—')}/><Metric label="Approved" value={String(loans.data?.filter(l=>l.state==='APPROVED').length??'—')}/><Metric label="Disbursed" value={String(loans.data?.filter(l=>l.state==='DISBURSED').length??'—')}/><Metric label="Outstanding" value={loans.data?moneyINR(String(principal)):'—'}/></div></>:<><div className="premium-hero mb-6"><p className="text-xs uppercase tracking-widest text-blue-200">ANSH-backed financing</p><h2 className="mt-3 text-2xl font-bold text-white">Keep your investment. Explore your possibilities.</h2><p className="mt-3 text-sm text-blue-100">Three fictional lenders. Transparent terms. One application reservation system.</p></div><div className="mb-5 grid gap-4 sm:grid-cols-3"><Metric label="Your ANSH holdings" value={eligible?String(eligible.owned):'—'}/><Metric label="Reserved · application" value={eligible?String(eligible.reserved_simulated):'—'}/><Metric label="Available for financing" value={eligible?String(eligible.eligible_simulated):'—'}/></div></>}
  {catalogue.error&&<p role="alert" className="my-4 text-sm text-red-700">{errorFeedback(catalogue.error)}</p>}

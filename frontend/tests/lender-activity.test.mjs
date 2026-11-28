@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {filterActivity,lenderSummary,rangeCutoff,eventCount} from '../src/api/lenderActivity.ts';
+import {filterActivity,lenderPrimaryAction,lenderSummary,rangeCutoff,eventCount} from '../src/api/lenderActivity.ts';
 
 const loan=(id,state='DISBURSED',property_id='f6169750-4676-4e99-887f-2bc5471bd518')=>({
  id,borrower_id:'00000000-0000-4000-8000-000000000003',property_id,asset_class:'ANSH',quantity:10,
@@ -33,6 +33,16 @@ test('current status categories are mutually exclusive and keep closed repayment
  assert.equal(eventCount(records,'DISBURSED',null),0);
  assert.equal(eventCount(records,'ALL',null),2);
  assert.equal(closed.timeline.at(-1).state,'REPAID');
+});
+
+test('lender contextual actions are read-only or delegated to the existing review workflow by status',()=>{
+ assert.equal(lenderPrimaryAction('APPLIED'),'Review Application');
+ assert.equal(lenderPrimaryAction('ASSESSED'),'Review Application');
+ assert.equal(lenderPrimaryAction('APPROVED'),'Disburse Loan');
+ assert.equal(lenderPrimaryAction('DISBURSED'),'Monitor Loan');
+ assert.equal(lenderPrimaryAction('REPAID'),'View Release Status');
+ assert.equal(lenderPrimaryAction('RELEASED'),'');
+ assert.equal(lenderPrimaryAction('REJECTED'),'');
 });
 
 test('lender activity filters by event and searchable property metadata',()=>{
