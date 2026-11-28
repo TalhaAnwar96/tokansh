@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chartBuckets,filterFunded,interestReceived,lenderMetrics,principalRecovered} from '../src/api/lenderPortfolio.ts';
+import {chartBuckets,filterFunded,interestReceived,lenderMetrics,periodCutoff,principalRecovered} from '../src/api/lenderPortfolio.ts';
 
 const base=(id,state)=>({
  id,borrower_id:'00000000-0000-4000-8000-000000000003',property_id:'f6169750-4676-4e99-887f-2bc5471bd518',asset_class:'ANSH',quantity:10,state,
@@ -18,7 +18,7 @@ const base=(id,state)=>({
 test('lender metrics separate current balances from period activity and keep principal exact',()=>{
  const active=base('70000000-0000-4000-8000-000000000001','DISBURSED');
  const closed=base('70000000-0000-4000-8000-000000000002','REPAID');
- const result=lenderMetrics([active,closed],Date.parse('2026-11-24T00:00:00Z'));
+ const result=lenderMetrics([active,closed],periodCutoff('30',Date.parse('2026-11-24T00:00:00Z')));
  assert.equal(result.outstanding,'600000');
  assert.equal(result.totalDisbursed,'1200000');
  assert.equal(result.recovered,'600000');
