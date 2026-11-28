@@ -35,7 +35,7 @@ test('offering, purchase and wallet parsers reject inconsistent observations',()
 
 test('marketplace preserves every active property offering for each investor',()=>{
  const second={...base,id:'70000000-0000-4000-8000-000000000002',property_id:'f6169750-4676-4e99-887f-2bc5471bd519',issuer_id:buyer,sold_quantity:3,available_quantity:4};
- const offerings=parseOfferings([base,second,{...base,id:'70000000-0000-4000-8000-000000000003',status:'SOLD_OUT',available_quantity:0}]);
+ const offerings=parseOfferings([base,second,{...base,id:'70000000-0000-4000-8000-000000000003',sold_quantity:7,reserved_quantity:3,status:'SOLD_OUT',available_quantity:0}]);
  assert.deepEqual(visibleOfferings(offerings).map(value=>value.property_id),[property,second.property_id]);
  assert.equal(visibleOfferings(offerings).some(value=>value.issuer_id===buyer),true);
 });
