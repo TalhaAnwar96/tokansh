@@ -24,6 +24,7 @@ test('lender metrics separate current balances from period activity and keep pri
  assert.equal(result.recovered,'600000');
  assert.equal(result.periodRepayments,'672000');
  assert.equal(result.periodInterest,'72000');
+ assert.equal(result.activeCollateral,'1000000');
 });
 
 test('funded loan filters exclude pending facilities and classify active versus closed',()=>{

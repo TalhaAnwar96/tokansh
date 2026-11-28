@@ -13,7 +13,8 @@ export function periodCutoff(range:LenderRange,now=Date.now()):number|null{retur
 export function eventFor(loan:Loan,state:'DISBURSED'|'REPAID'){return loan.timeline.filter(event=>event.state===state).sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0]||null;}
 export function inPeriod(loan:Loan,state:'DISBURSED'|'REPAID',cutoff:number|null){const event=eventFor(loan,state);return !!event&&eventInRange(event.timestamp,cutoff);}
 
-function sum(loans:Loan[],field:'principal_minor'|'repayment_minor'){return loans.reduce((total,loan)=>total+BigInt(loan[field]),0n).toString();}
+type LoanMoneyField='collateral_value_minor'|'principal_minor'|'repayment_minor';
+function sum(loans:Loan[],field:LoanMoneyField){return loans.reduce((total,loan)=>total+BigInt(loan[field]),0n).toString();}
 function repaidLoans(loans:Loan[]){return loans.filter(loan=>isClosed(loan)&&!!eventFor(loan,'REPAID'));}
 export function principalRecovered(loans:Loan[]){return sum(repaidLoans(loans),'principal_minor');}
 export function interestReceived(loans:Loan[]){return repaidLoans(loans).reduce((total,loan)=>total+(BigInt(loan.repayment_minor)-BigInt(loan.principal_minor)),0n).toString();}
