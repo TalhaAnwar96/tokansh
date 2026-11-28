@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from app.dependencies import DemoActor, demo_actor, get_session
+from app.auth import INVESTOR_IDENTITIES
 from app.errors import ApplicationError, success
 from app.properties.models import ApplicationOperation
 from app.transfers import Identifier
@@ -71,11 +72,34 @@ class FinancingService:
         return session.scalars(query).all()
 
     @staticmethod
+    def borrower_name(borrower_id):
+        return next((identity.display_name for identity in INVESTOR_IDENTITIES.values()
+                      if identity.user_id == borrower_id), None)
+
+    @staticmethod
+    def enrich(data):
+        """Add narrowly scoped business display metadata to a financing record.
+
+        The record is already lender-authorized before this helper is called;
+        it does not expose the investor directory or alter authorization.
+        """
+        value = dict(data)
+        value.setdefault('borrower_name', FinancingService.borrower_name(value['borrower_id']))
+        lender_id = value.get('lender_id')
+        if isinstance(lender_id, str):
+            terms_snapshot = value.get('terms_snapshot')
+            snapshot_name = terms_snapshot.get('lender_name') if isinstance(terms_snapshot, dict) else None
+            value.setdefault('lender_name', snapshot_name)
+            if value.get('lender_name') is None:
+                value.setdefault('lender_name', next((item.name for item in LENDERS if item.id == lender_id), None))
+        return value
+
+    @staticmethod
     def data(row):
         data = json.loads(row.response_json)
         if data.get('type') != TYPE:
             raise ApplicationError(404, 'RESOURCE_NOT_FOUND', 'Financing application was not found.')
-        return data
+        return FinancingService.enrich(data)
 
     def reserved(self, session, borrower, property_id):
         return sum(data['quantity'] for row in self.rows(session, borrower)
@@ -153,9 +177,11 @@ class FinancingService:
             if command.quantity > balance['quantity'] - self.total_reserved(session, actor.user_id, command.property_id):
                 raise ApplicationError(409, 'INSUFFICIENT_COLLATERAL', 'Requested units exceed currently eligible simulated collateral.')
             loan_id = str(uuid4())
-            data = dict(type=TYPE, id=loan_id, borrower_id=actor.user_id, **command.model_dump(), **valuation,
+            data = dict(type=TYPE, id=loan_id, borrower_id=actor.user_id,
+                        borrower_name=self.borrower_name(actor.user_id), **command.model_dump(), **valuation,
                         simulated=True, on_chain_lock=False, reservation_active=False,
                         terms_snapshot=snapshot, reviewer_context=None,
+                        lender_name=snapshot['lender_name'],
                         assessment=None, outstanding_principal_minor='0', amount_due_minor='0',
                         created_at=now(), timeline=[])
             self.event(data, 'APPLIED', actor)

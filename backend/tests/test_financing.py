@@ -132,3 +132,12 @@ def test_reits_invalid_quantities_and_conflicting_keys_are_rejected(client,balan
 def test_money_uses_integer_paise_and_half_up_interest():
     value=quote(FinancingRequest(**{**BODY,'unit_value_minor':'20','ltv_percent':50,'term_months':6}))
     assert value['principal_minor']=='10' and value['interest_minor']=='1' and value['repayment_minor']=='11'
+
+
+def test_lender_response_resolves_registered_borrower_and_institution_names(client, balances):
+    loan = apply(client, key='named-finance')
+    response = client.get('/api/v1/financing/applications', headers=auth(client, 'axim-bank'))
+    assert response.status_code == 200
+    named = next(item for item in response.json()['data'] if item['id'] == loan['id'])
+    assert named['borrower_name'] == 'Aarav'
+    assert named['lender_name'] == 'Axim Bank'

@@ -64,7 +64,7 @@ export function Shell(){
      {mode==='preview'&&<label className="flex items-center gap-1.5 text-xs text-[#a5afbd]">Scenario <select aria-label="Preview scenario stage" className="max-w-[175px] rounded-md border px-2 py-1.5 text-xs font-semibold" value={phase} onChange={e=>setPhase(e.target.value as typeof phase)}>{phases.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label>}
     </div>
    </header>
-   <main className="premium-main mx-auto max-w-[1550px] px-4 py-6 md:px-8"><div className="page-enter mt-2 min-w-0"><ConnectedBoundary mode={mode} path={location.pathname} title={title}><Outlet/></ConnectedBoundary></div><footer className="premium-footer mt-9 flex flex-wrap justify-between gap-2 border-t pt-5 text-[11px]"><span>TokANSH · Unlocking Real Estate, One Ansh at a Time</span><span>{mode==='preview'?'Illustrative workflow · no actual title, payment or ledger commitment':'DRUNIX ownership · indicative financing and cash workflows'}</span></footer></main>
+   <main className={'premium-main mx-auto max-w-[1550px] px-4 py-6 md:px-8 '+(location.pathname==='/lending'?'lender-main':'')}><div className="page-enter mt-2 min-w-0"><ConnectedBoundary mode={mode} path={location.pathname} title={title}><Outlet/></ConnectedBoundary></div><footer className="premium-footer mt-9 flex flex-wrap justify-between gap-2 border-t pt-5 text-[11px]"><span>TokANSH · Unlocking Real Estate, One Ansh at a Time</span><span>{mode==='preview'?'Illustrative workflow · no actual title, payment or ledger commitment':'DRUNIX ownership · indicative financing and cash workflows'}</span></footer></main>
   </div>
  </div>;
 }

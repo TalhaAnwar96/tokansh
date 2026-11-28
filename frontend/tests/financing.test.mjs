@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {financeQuote,moneyINR,rupeesToMinor,parseEligibility,parseLoan} from '../src/api/financing.ts';
+import {borrowerLabel,compactApplicationRef,financeQuote,moneyINR,rupeesToMinor,parseEligibility,parseLoan} from '../src/api/financing.ts';
 
 test('illustrative loan math uses exact integer paise and fixed-term simple interest',()=>{
  assert.equal(rupeesToMinor('10000.05'),'1000005');
@@ -21,4 +21,11 @@ test('loan responses must be explicitly simulated, exact and never claim a real 
  const data={type:'SIMULATED_FINANCING',id:'70000000-0000-4000-8000-000000000001',borrower_id:'00000000-0000-4000-8000-000000000003',property_id:'f6169750-4676-4e99-887f-2bc5471bd518',asset_class:'ANSH',quantity:1,unit_value_minor:'1000000',ltv_percent:60,annual_rate_bps:1000,term_months:12,...financeQuote(1,'1000000',60,1000,12),state:'APPROVED',reservation_active:true,simulated:true,on_chain_lock:false,outstanding_principal_minor:'0',amount_due_minor:'0',assessment:null,timeline:[{state:'APPROVED',timestamp:'2026-11-20T00:00:00Z',actor_role:'INVESTOR',simulated:true}]};
  assert.equal(parseLoan(data).state,'APPROVED');
  for(const value of [{...data,on_chain_lock:true},{...data,asset_class:'REIT'},{...data,principal_minor:'600001'},{...data,reservation_active:false},{...data,simulated:false}])assert.throws(()=>parseLoan(value));
+});
+test('lender display metadata preserves registered names and technical references',()=>{
+ const data={type:'SIMULATED_FINANCING',id:'70000000-0000-4000-8000-000000000001',borrower_id:'00000000-0000-4000-8000-000000000003',borrower_name:'Aarav',lender_name:'Axim Bank',property_id:'f6169750-4676-4e99-887f-2bc5471bd518',asset_class:'ANSH',quantity:1,unit_value_minor:'1000000',ltv_percent:60,annual_rate_bps:1000,term_months:12,...financeQuote(1,'1000000',60,1000,12),state:'APPROVED',reservation_active:true,simulated:true,on_chain_lock:false,outstanding_principal_minor:'0',amount_due_minor:'0',assessment:null,timeline:[{state:'APPROVED',timestamp:'2026-11-20T00:00:00Z',actor_role:'LENDER',simulated:true}]};
+ const loan=parseLoan(data);
+ assert.equal(borrowerLabel(loan),'Aarav');
+ assert.equal(compactApplicationRef(loan.id),'APP-700000');
+ assert.throws(()=>parseLoan({...data,borrower_name:42}));
 });

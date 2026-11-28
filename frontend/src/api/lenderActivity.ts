@@ -50,7 +50,7 @@ export function filterActivity(loans:Loan[],query:string,filter:ActivityFilter,c
   if(!matchesFilter(loan,filter,cutoff))return false;
   if(!needle)return true;
   const property=properties[loan.property_id];
-  return [loan.id,loan.borrower_id,loan.property_id,property?.name,property?.location,property?.ansh_symbol]
+  return [loan.id,loan.borrower_id,loan.borrower_name,loan.property_id,property?.name,property?.location,property?.ansh_symbol]
    .filter((value):value is string=>typeof value==='string').some(value=>value.toLowerCase().includes(needle));
  }).sort((a,b)=>(Date.parse(latestScopedEvent(b,cutoff)?.timestamp||b.updated_at)-Date.parse(latestScopedEvent(a,cutoff)?.timestamp||a.updated_at)));
 }

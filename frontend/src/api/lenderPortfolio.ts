@@ -31,7 +31,7 @@ export function lenderMetrics(loans:Loan[],cutoff:number|null){
 
 export function filterFunded(loans:Loan[],filter:FundedFilter,query:string,properties:Record<string,{name?:string;location?:string;ansh_symbol?:string}>){
  const needle=query.trim().toLowerCase();
- return loans.filter(loan=>{if(!isFunded(loan)||(filter==='ACTIVE'&&!isActiveFunded(loan))||(filter==='CLOSED'&&!isClosed(loan)))return false;const property=properties[loan.property_id];return !needle||[loan.id,loan.borrower_id,loan.property_id,property?.name,property?.location,property?.ansh_symbol].filter((value):value is string=>typeof value==='string').some(value=>value.toLowerCase().includes(needle));}).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at));
+ return loans.filter(loan=>{if(!isFunded(loan)||(filter==='ACTIVE'&&!isActiveFunded(loan))||(filter==='CLOSED'&&!isClosed(loan)))return false;const property=properties[loan.property_id];return !needle||[loan.id,loan.borrower_id,loan.borrower_name,loan.property_id,property?.name,property?.location,property?.ansh_symbol].filter((value):value is string=>typeof value==='string').some(value=>value.toLowerCase().includes(needle));}).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at));
 }
 
 export function chartBuckets(loans:Loan[],state:'DISBURSED'|'REPAID',cutoff:number|null,range:LenderRange){
