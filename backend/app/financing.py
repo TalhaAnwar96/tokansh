@@ -13,6 +13,7 @@ from app.dependencies import DemoActor, demo_actor, get_session
 from app.auth import INVESTOR_IDENTITIES
 from app.errors import ApplicationError, success
 from app.properties.models import ApplicationOperation
+from app.properties.archive import require_active, configured_archived_property_ids
 from app.transfers import Identifier
 from app.lenders import LENDERS, DEFAULT_LENDER, terms
 from app.wallet import MAX_CASH, change
@@ -61,8 +62,9 @@ def finance_actor(request: Request, actor: Annotated[DemoActor, Depends(demo_act
 
 
 class FinancingService:
-    def __init__(self, database, gateway):
+    def __init__(self, database, gateway, archived_property_ids=None):
         self.database, self.gateway = database, gateway
+        self.archived_property_ids = configured_archived_property_ids(archived_property_ids)
 
     @staticmethod
     def rows(session, borrower=None):
@@ -109,6 +111,7 @@ class FinancingService:
         return self.reserved(session, borrower, property_id) + offering_committed_quantity(session, borrower, property_id)
 
     def eligibility(self, property_id, actor, correlation):
+        require_active(property_id, self.archived_property_ids)
         # Balance is always a fresh authenticated read, never a local projection.
         balance = self.gateway.balance(property_id, actor.user_id, correlation)
         with self.database.sessions() as session:
@@ -154,6 +157,7 @@ class FinancingService:
     def apply(self, command, actor, key, correlation):
         if actor.role != 'INVESTOR':
             raise ApplicationError(403, 'INSUFFICIENT_PERMISSIONS', 'Only the investor may apply for financing.')
+        require_active(command.property_id, self.archived_property_ids)
         encoded = json.dumps(command.model_dump(), sort_keys=True, separators=(',', ':'))
         digest = hashlib.sha256(('POST /api/v1/financing/applications\n' + encoded).encode()).hexdigest()
         # Network I/O precedes the short database write lock.
@@ -260,7 +264,8 @@ Ready = Depends(get_session)
 
 
 def service(request):
-    return FinancingService(request.app.state.database, request.app.state.transfer_gateway)
+    return FinancingService(request.app.state.database, request.app.state.transfer_gateway,
+                            request.app.state.settings.archived_property_ids)
 
 
 @router.get('/lenders', response_model=None)

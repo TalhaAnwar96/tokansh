@@ -7,6 +7,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
+from app.properties.archive import configured_archived_property_ids
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -23,6 +25,7 @@ class Settings(BaseSettings):
     drunix_gateway_url: str | None = None
     drunix_gateway_timeout_seconds: float = 7.0
     initial_issue_price_minor: int = 100000
+    archived_property_ids: str = "f6169750-4676-4e99-887f-2bc5471bd518"
 
     @field_validator("drunix_gateway_url")
     @classmethod
@@ -48,6 +51,12 @@ class Settings(BaseSettings):
     def bounded_issue_price(cls, value: int) -> int:
         if type(value) is not int or not 0 < value <= 9_999_999_999_999_999:
             raise ValueError("INITIAL_ISSUE_PRICE_MINOR must be a positive integer within the supported range")
+        return value
+
+    @field_validator("archived_property_ids")
+    @classmethod
+    def valid_archived_property_ids(cls, value: str) -> str:
+        configured_archived_property_ids(value)
         return value
 
     @field_validator("app_port")

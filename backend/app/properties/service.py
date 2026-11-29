@@ -13,6 +13,7 @@ from app.properties.models import ApplicationOperation, Property, PropertyEvent
 from app.properties.identity import allocate_symbol, display_symbol
 from app.properties.repository import PropertyRepository
 from app.properties.schemas import NewProperty, PropertyRead
+from app.properties.archive import configured_archived_property_ids
 from app.registration import LedgerOperation
 
 
@@ -45,10 +46,12 @@ def property_read(record: Property, registration: LedgerOperation | None = None)
 
 
 class PropertyService:
-    def __init__(self, session: Session, default_issue_price_minor: int = 100000):
+    def __init__(self, session: Session, default_issue_price_minor: int = 100000,
+                 archived_property_ids: str | None = None):
         self.session = session
         self.repository = PropertyRepository(session)
         self.default_issue_price_minor = default_issue_price_minor
+        self.archived_property_ids = configured_archived_property_ids(archived_property_ids)
 
     def get(self, property_id: str) -> dict:
         record = self.repository.get(property_id)
@@ -56,8 +59,8 @@ class PropertyService:
             raise ApplicationError(404, "RESOURCE_NOT_FOUND", "Property not found.")
         return property_read(record, self.session.scalar(select(LedgerOperation).where(LedgerOperation.property_id == record.id)))
 
-    def page(self, page: int, page_size: int) -> dict:
-        records, total = self.repository.page(page, page_size)
+    def page(self, page: int, page_size: int, include_archived: bool = False) -> dict:
+        records, total = self.repository.page(page, page_size, set() if include_archived else self.archived_property_ids)
         registrations = {row.property_id: row for row in self.session.scalars(select(LedgerOperation).where(
             LedgerOperation.property_id.in_([record.id for record in records]))).all()}
         return {"items": [property_read(record, registrations.get(record.id)) for record in records], "page": page, "page_size": page_size,

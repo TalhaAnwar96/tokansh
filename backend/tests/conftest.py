@@ -20,7 +20,10 @@ def migration_config(url: str) -> Config:
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(_env_file=None, app_env="test", database_url=f"sqlite:///{tmp_path / 'test.db'}")
+    # Test fixtures use the historical synthetic property ID as a generic
+    # financing fixture; production/default settings archive it explicitly.
+    return Settings(_env_file=None, app_env="test", database_url=f"sqlite:///{tmp_path / 'test.db'}",
+                    archived_property_ids="")
 
 
 @pytest.fixture

@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from app.dependencies import DemoActor, demo_actor, get_session
 from app.errors import ApplicationError, success
 from app.properties.models import ApplicationOperation, Property
+from app.properties.archive import require_active, configured_archived_property_ids
 from app.registration import LedgerOperation, SIGNER
 
 MAX_INTEGER = 9_007_199_254_740_991
@@ -69,8 +70,9 @@ def gateway(request: Request):
 
 
 class IssuanceService:
-    def __init__(self, database, bridge):
+    def __init__(self, database, bridge, archived_property_ids=None):
         self.database, self.bridge = database, bridge
+        self.archived_property_ids = configured_archived_property_ids(archived_property_ids)
 
     def row(self, session, operation_id: str, actor_id: str):
         row = session.get(ApplicationOperation, operation_id)
@@ -86,6 +88,7 @@ class IssuanceService:
             return view(*self.row(session, operation_id, actor_id))
 
     def claim(self, command: IssuanceRequest, actor: DemoActor, key: str, correlation_id: str):
+        require_active(command.property_id, self.archived_property_ids)
         request = command.model_dump()
         fingerprint = hashlib.sha256(('POST /api/v1/ansh/issuances\n' + json.dumps(request, sort_keys=True)).encode()).hexdigest()
         with self.database.sessions() as session:
@@ -217,7 +220,8 @@ Key = Annotated[str, Header(alias='Idempotency-Key', min_length=1, max_length=12
 
 @router.post('/issuances', dependencies=[Ready])
 def create_issuance(command: IssuanceRequest, request: Request, response: Response, actor: Actor, bridge: Bridge, key: Key):
-    result = IssuanceService(request.app.state.database, bridge).claim(command, actor, key, request.state.correlation_id)
+    result = IssuanceService(request.app.state.database, bridge, request.app.state.settings.archived_property_ids).claim(
+        command, actor, key, request.state.correlation_id)
     response.status_code = 202 if result['state'] in {'PREPARING', 'PREPARED', 'SUBMISSION_PENDING', 'SUBMITTED', 'UNKNOWN'} else 200
     return success(request, result)
 

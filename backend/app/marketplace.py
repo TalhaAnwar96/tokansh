@@ -15,6 +15,7 @@ from app.errors import ApplicationError, success
 from app.properties.models import ApplicationOperation, Property, PurchaseOperation, SaleOffering
 from app.registration import LedgerOperation
 from app.properties.service import PropertyService
+from app.properties.archive import require_active, is_archived
 from app.reservations import (financing_reserved_quantity,
                               offering_committed_quantity, purchase_reserved_cash,
                               transfer_reserved_quantity)
@@ -97,6 +98,7 @@ class MarketplaceService:
     def create_offering(self, command: OfferingCreate, actor: DemoActor, correlation_id: str):
         with self.database.sessions() as session:
             record = self._property(session, command.property_id)
+            require_active(record.id, self.settings.archived_property_ids)
             if record.issuer_id != actor.user_id:
                 raise ApplicationError(403, "INSUFFICIENT_PERMISSIONS", "Only the registered property issuer may create an offering.")
             if record.status != "DRAFT":
@@ -144,14 +146,17 @@ class MarketplaceService:
                 raise ApplicationError(404, "RESOURCE_NOT_FOUND", "Sale offering was not found.")
             return offering_view(row)
 
-    def list_offerings(self, issuer_id: str | None = None, active_only=True):
+    def list_offerings(self, issuer_id: str | None = None, active_only=True, include_archived: bool = False):
         with self.database.sessions() as session:
             query = select(SaleOffering)
             if active_only:
                 query = query.where(SaleOffering.status == "ACTIVE")
             if issuer_id is not None:
                 query = query.where(SaleOffering.issuer_id == issuer_id)
-            return [offering_view(row) for row in session.scalars(query.order_by(SaleOffering.created_at.desc())).all()]
+            rows = session.scalars(query.order_by(SaleOffering.created_at.desc())).all()
+            if not include_archived:
+                rows = [row for row in rows if not is_archived(row.property_id, self.settings.archived_property_ids)]
+            return [offering_view(row) for row in rows]
 
     def close_offering(self, offering_id: str, actor: DemoActor):
         with self.database.sessions() as session:
@@ -189,6 +194,7 @@ class MarketplaceService:
                 raise ApplicationError(409, "OFFERING_NOT_ACTIVE", "The sale offering is not active.")
             if offering.issuer_id == actor.user_id:
                 raise ApplicationError(422, "SELF_PURCHASE_NOT_ALLOWED", "The issuer cannot purchase from its own offering.")
+            require_active(offering.property_id, self.settings.archived_property_ids)
             if command.quantity > available(offering):
                 raise ApplicationError(409, "INSUFFICIENT_OFFERING_INVENTORY", "The requested quantity exceeds offering availability.")
             if command.quantity * offering.price_minor > MAX_MINOR:
@@ -266,7 +272,7 @@ class MarketplaceService:
     def _transfer(self, purchase: PurchaseOperation, actor: DemoActor, correlation_id: str):
         command = TransferRequest(asset_id=purchase.property_id, from_user_id=purchase.seller_id,
             to_user_id=purchase.buyer_id, quantity=purchase.quantity, kind="ACQUISITION", payment_outcome="SUCCESS")
-        result = TransferService(self.database, self.gateway).initiate(
+        result = TransferService(self.database, self.gateway, self.settings.archived_property_ids).initiate(
             command, actor, "purchase-transfer:" + purchase.id, correlation_id,
             purchase_offering_id=purchase.offering_id, operation_id=purchase.id)
         with self.database.sessions() as session:
@@ -350,9 +356,11 @@ class MarketplaceService:
             except ApplicationError as error:
                 return self._transfer_error(purchase_id, error)
         elif transfer_operation.status in {"SUBMISSION_PENDING", "SUBMITTED", "UNKNOWN"}:
-            transfer = TransferService(self.database, self.gateway).reconcile(purchase_id, actor.user_id, correlation_id)
+            transfer = TransferService(self.database, self.gateway, self.settings.archived_property_ids).reconcile(
+                purchase_id, actor.user_id, correlation_id)
         else:
-            transfer = TransferService(self.database, self.gateway).read(purchase_id, actor.user_id)
+            transfer = TransferService(self.database, self.gateway, self.settings.archived_property_ids).read(
+                purchase_id, actor.user_id)
         with self.database.sessions() as session:
             purchase = session.get(PurchaseOperation, purchase_id)
             purchase.transfer_operation_id = purchase_id
@@ -390,9 +398,12 @@ def create_offering(command: OfferingCreate, request: Request, actor: Actor):
 
 
 @router.get("/offerings", dependencies=[Ready])
-def list_offerings(request: Request, actor: Actor, mine: bool = False, active_only: bool = True):
+def list_offerings(request: Request, actor: Actor, mine: bool = False, active_only: bool = True,
+                   include_archived: bool = False):
     actor = investor_actor(actor)
-    return success(request, service(request).list_offerings(actor.user_id if mine else None, active_only=active_only))
+    return success(request, service(request).list_offerings(actor.user_id if mine else None,
+                                                            active_only=active_only,
+                                                            include_archived=include_archived))
 
 
 @router.get("/offerings/{offering_id}", dependencies=[Ready])

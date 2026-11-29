@@ -18,6 +18,7 @@ from app.dependencies import DemoActor, demo_actor, get_session
 from app.errors import ApplicationError, success
 from app.properties.models import ApplicationOperation
 from app.properties.models import SaleOffering
+from app.properties.archive import require_active, configured_archived_property_ids
 from app.reservations import financing_reserved_quantity, offering_committed_quantity, transfer_reserved_quantity
 from app.registration import SIGNER, exact_object, secret
 
@@ -114,8 +115,9 @@ def gateway(request: Request):
 
 
 class TransferService:
-    def __init__(self, database, gateway):
+    def __init__(self, database, gateway, archived_property_ids=None):
         self.database, self.gateway = database, gateway
+        self.archived_property_ids = configured_archived_property_ids(archived_property_ids)
 
     def row(self, session, operation_id, actor_id):
         row = session.get(ApplicationOperation, operation_id)
@@ -140,6 +142,7 @@ class TransferService:
             return self.view(row, data)
 
     def initiate(self, command, actor, key, correlation_id, purchase_offering_id=None, operation_id=None):
+        require_active(command.asset_id, self.archived_property_ids)
         if command.from_user_id == command.to_user_id:
             raise ApplicationError(422, 'INVALID_REQUEST', 'Sender and recipient must differ.')
         if ((command.kind == 'ACQUISITION' and (actor.role != 'INVESTOR' or command.to_user_id != actor.user_id))
@@ -265,7 +268,8 @@ Ready = Depends(get_session)
 @router.post('/transfers', dependencies=[Ready])
 def create_transfer(command: TransferRequest, request: Request, response: Response, actor: Actor, bridge: Gateway,
                     key: Annotated[str, Header(alias='Idempotency-Key', min_length=1, max_length=128, pattern=r'^[A-Za-z0-9._:-]+$')]):
-    result = TransferService(request.app.state.database, bridge).initiate(command, actor, key, request.state.correlation_id)
+    result = TransferService(request.app.state.database, bridge, request.app.state.settings.archived_property_ids).initiate(
+        command, actor, key, request.state.correlation_id)
     response.status_code = 202 if result['state'] in {'PREPARING', 'PREPARED', 'SUBMISSION_PENDING', 'SUBMITTED', 'UNKNOWN'} else 200
     return success(request, result)
 

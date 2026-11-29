@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.auth import DemoIdentity, current_identity
 from app.errors import ApplicationError, success
 from app.properties.models import Property
+from app.properties.archive import configured_archived_property_ids
 from app.properties.identity import display_symbol
 from app.registration import LedgerOperation
 from app.reservations import financing_reserved_quantity, offering_committed_quantity
@@ -48,14 +49,17 @@ def _issuance(gateway, property_id: str, correlation_id: str) -> dict:
 
 
 class PortfolioService:
-    def __init__(self, database, gateway):
+    def __init__(self, database, gateway, archived_property_ids=None):
         self.database, self.gateway = database, gateway
+        self.archived_property_ids = configured_archived_property_ids(archived_property_ids)
 
-    def read(self, investor: DemoIdentity, correlation_id: str) -> dict:
+    def read(self, investor: DemoIdentity, correlation_id: str, include_archived: bool = False) -> dict:
         if investor.role != "INVESTOR":
             raise ApplicationError(403, "INSUFFICIENT_PERMISSIONS", "Only an authenticated investor may read a portfolio.")
         with self.database.sessions() as session:
             rows = list(session.scalars(select(Property).order_by(Property.created_at, Property.id)).all())
+            if not include_archived:
+                rows = [row for row in rows if row.id not in self.archived_property_ids]
             registrations = {row.property_id: row for row in session.scalars(
                 select(LedgerOperation).where(LedgerOperation.property_id.in_([row.id for row in rows]))
             ).all()}
@@ -151,6 +155,7 @@ Actor = Annotated[DemoIdentity, Depends(current_identity)]
 
 
 @router.get("")
-def portfolio(request: Request, actor: Actor):
-    return success(request, PortfolioService(request.app.state.database, request.app.state.transfer_gateway).read(
-        actor, request.state.correlation_id))
+def portfolio(request: Request, actor: Actor, include_archived: bool = False):
+    return success(request, PortfolioService(request.app.state.database, request.app.state.transfer_gateway,
+                                             request.app.state.settings.archived_property_ids).read(
+        actor, request.state.correlation_id, include_archived=include_archived))

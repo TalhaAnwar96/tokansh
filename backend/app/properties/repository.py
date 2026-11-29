@@ -11,9 +11,12 @@ class PropertyRepository:
     def get(self, property_id: str) -> Property | None:
         return self.session.get(Property, property_id)
 
-    def page(self, page: int, page_size: int) -> tuple[list[Property], int]:
-        total = self.session.scalar(select(func.count()).select_from(Property))
-        rows = self.session.scalars(select(Property).order_by(Property.created_at, Property.id)
+    def page(self, page: int, page_size: int, excluded_ids: set[str] | frozenset[str] = frozenset()) -> tuple[list[Property], int]:
+        query = select(Property)
+        if excluded_ids:
+            query = query.where(Property.id.not_in(excluded_ids))
+        total = self.session.scalar(select(func.count()).select_from(query.subquery()))
+        rows = self.session.scalars(query.order_by(Property.created_at, Property.id)
                                     .offset((page - 1) * page_size).limit(page_size)).all()
         return list(rows), total or 0
 
