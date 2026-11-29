@@ -11,6 +11,8 @@ export type OfferingStatus='ACTIVE'|'SOLD_OUT'|'CLOSED';
 export type Offering={id:string;property_id:string;issuer_id:string;seller_id?:string;seller_name?:string|null;sale_type?:'PRIMARY'|'SECONDARY';offered_quantity:number;sold_quantity:number;reserved_quantity:number;available_quantity:number;price_minor:string;currency:'INR';status:OfferingStatus;created_at:string;updated_at:string};
 export type PurchaseState='RESERVED'|'PREPARING'|'PREPARED'|'SUBMISSION_PENDING'|'SUBMITTED'|'UNKNOWN'|'COMMITTED_PENDING_SETTLEMENT'|'SETTLED'|'FAILED'|'COMMITTED_INVALID'|'RECONCILIATION_REQUIRED';
 export type Purchase={operation_id:string;offering_id:string;property_id:string;buyer_id:string;seller_id:string;quantity:number;price_minor:string;total_amount_minor:string;currency:'INR';state:PurchaseState;transfer_operation_id:string|null;transaction_id:string|null;error_code:string|null;created_at:string;updated_at:string};
+const pendingPurchaseStates:readonly PurchaseState[]=['UNKNOWN','SUBMITTED','SUBMISSION_PENDING','COMMITTED_PENDING_SETTLEMENT','RECONCILIATION_REQUIRED'];
+export function purchaseFeedbackState(state:PurchaseState):'success'|'failure'|'pending'{return state==='SETTLED'?'success':pendingPurchaseStates.includes(state)?'pending':'failure';}
 export type WalletBalance={investor_id:string;balance_minor:string;reserved_minor:string;available_minor:string;currency:'INR';simulated:true};
 export function parseOffering(value:unknown):Offering{
  if(!isRecord(value)||typeof value.id!=='string'||!uuid.test(value.id)||typeof value.property_id!=='string'||!uuid.test(value.property_id)||typeof value.issuer_id!=='string'||!uuid.test(value.issuer_id)||

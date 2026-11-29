@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {workspaceRoles,landing,loanActions} from '../src/app/workspace.ts';
 import {parseLenders,parseCash,parseEntry,createCashFlow} from '../src/api/demoFinance.ts';
 import {RequestError} from '../src/api/client.ts';
-const entry={id:'cash-1',kind:'DEMO_FUNDS',amount_minor:'100',balance_after_minor:'100',loan_id:null,created_at:'2026-11-21T10:00:00Z',currency:'INR',simulated:true,status:'SIMULATED_COMPLETED'};
+const entry={id:'cash-1',kind:'DEMO_FUNDS',amount_minor:'100',balance_after_minor:'100',loan_id:null,purchase_id:null,created_at:'2026-11-21T10:00:00Z',currency:'INR',simulated:true,status:'SIMULATED_COMPLETED'};
 function storage(){const data=new Map();return {getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};}
 test('two login workspaces, distinct landing pages and state-specific decisions',()=>{
  assert.deepEqual(workspaceRoles.map(r=>r.role),['INVESTOR','LENDER']);

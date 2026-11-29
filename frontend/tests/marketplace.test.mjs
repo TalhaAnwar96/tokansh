@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequest} from '../src/api/client.ts';
 import {canListSecondarySale,deriveSupply,holdingReservationBreakdown,parsePortfolio,propertyTokenId} from '../src/api/properties.ts';
-import {latestCashEntries} from '../src/api/demoFinance.ts';
-import {parseOffering,parseOfferings,parsePurchase,parseWalletBalance,purchaseStorageKey,readPurchaseRecovery,visibleOfferings,writePurchaseRecovery} from '../src/api/marketplace.ts';
+import {cashEntryIsCredit,cashEntryLabel,latestCashEntries,parseEntry} from '../src/api/demoFinance.ts';
+import {parseOffering,parseOfferings,parsePurchase,parseWalletBalance,purchaseFeedbackState,purchaseStorageKey,readPurchaseRecovery,visibleOfferings,writePurchaseRecovery} from '../src/api/marketplace.ts';
 
 const issuer='00000000-0000-4000-8000-000000000003';
 const buyer='00000000-0000-4000-8000-000000000006';
@@ -55,6 +55,14 @@ test('purchase recovery preserves the original idempotency key and operation',()
  assert.deepEqual(readPurchaseRecovery(memory,key),value);
 });
 
+test('purchase feedback state remains explicit for success, failure and pending outcomes',()=>{
+ assert.equal(purchaseFeedbackState('SETTLED'),'success');
+ assert.equal(purchaseFeedbackState('FAILED'),'failure');
+ assert.equal(purchaseFeedbackState('COMMITTED_INVALID'),'failure');
+ assert.equal(purchaseFeedbackState('SUBMITTED'),'pending');
+ assert.equal(purchaseFeedbackState('RECONCILIATION_REQUIRED'),'pending');
+});
+
 test('purchase request uses bearer transport and stable idempotency key',async()=>{
  const request=createRequest({mode:'real',baseUrl:'https://api.example.test',configured:true},async(_url,options)=>{
   assert.equal(options.headers.Authorization,undefined);
@@ -95,9 +103,20 @@ test('secondary sale eligibility supports non-issuer holders and fails closed fo
 });
 
 test('wallet activity is limited to ten actual entries in newest-first order',()=>{
- const entries=Array.from({length:11},(_,index)=>({id:`entry-${index}`,kind:'DEMO_FUNDS',amount_minor:'100',balance_after_minor:'100',loan_id:null,created_at:`2026-01-${String(index+1).padStart(2,'0')}T00:00:00Z`,currency:'INR',simulated:true,status:'SIMULATED_COMPLETED'}));
+ const entries=Array.from({length:11},(_,index)=>({id:`entry-${index}`,kind:'DEMO_FUNDS',amount_minor:'100',balance_after_minor:'100',loan_id:null,purchase_id:null,created_at:`2026-01-${String(index+1).padStart(2,'0')}T00:00:00Z`,currency:'INR',simulated:true,status:'SIMULATED_COMPLETED'}));
  const latest=latestCashEntries(entries);
  assert.equal(latest.length,10);
  assert.equal(latest[0].id,'entry-10');
  assert.equal(latest.at(-1).id,'entry-1');
+});
+
+test('wallet parser accepts persisted purchase and sale cash movements',()=>{
+ const purchaseEntry={id:'purchase-entry',kind:'PURCHASE_DEBIT',amount_minor:'125000',balance_after_minor:'875000',loan_id:null,purchase_id:purchase,created_at:'2026-11-21T10:00:00Z',currency:'INR',simulated:true,status:'SIMULATED_COMPLETED'};
+ const saleEntry={...purchaseEntry,id:'sale-entry',kind:'SALE_PROCEEDS',balance_after_minor:'1000000'};
+ assert.equal(parseEntry(purchaseEntry).purchase_id,purchase);
+ assert.equal(parseEntry(saleEntry).kind,'SALE_PROCEEDS');
+ assert.equal(cashEntryLabel('PURCHASE_DEBIT'),'ANSH purchase');
+ assert.equal(cashEntryLabel('SALE_PROCEEDS'),'ANSH sale proceeds');
+ assert.equal(cashEntryIsCredit('PURCHASE_DEBIT'),false);
+ assert.equal(cashEntryIsCredit('SALE_PROCEEDS'),true);
 });

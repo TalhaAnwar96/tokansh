@@ -14,6 +14,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .data-table-wrap{width:100%;overflow-x:auto}
 .page-enter{animation:fade .15s ease-out}
 @keyframes fade{from{opacity:.35}to{opacity:1}}
+.dashboard-entrance{min-width:0;animation:dashboard-rise .3s cubic-bezier(.22,.75,.3,1) both;animation-delay:var(--motion-delay,0ms)}
+@keyframes dashboard-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
 :root{--navy:#10233F;--blue:#3478F6;--emerald:#10B981;--surface:#fff;--canvas:#F7F9FC;background:var(--canvas);color:var(--navy)}
