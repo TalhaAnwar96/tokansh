@@ -40,7 +40,7 @@ export function LedgerRef({op, empty = 'Not submitted'}: {op: LedgerOperation | 
 }
 
 export function TrustNotice({compact = false}: {compact?: boolean}) {
-  return <div className={cn('flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 text-[#154b7a]', compact ? 'px-3 py-2 text-xs' : 'p-4 text-sm')}>
+  return <div className={cn('flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 text-[#102B4E]', compact ? 'px-3 py-2 text-xs' : 'p-4 text-sm')}>
     <AlertCircle className="mt-0.5 shrink-0" size={16} aria-hidden/>
     <p><strong>Synthetic demonstration.</strong> Payments, lending and valuations are simulated. ANSH ledger states come from DRUNIX through the backend; a COMMITTED state always carries the DRUNIX transaction id. ANSH is an economic interest, not legal title.</p>
   </div>;

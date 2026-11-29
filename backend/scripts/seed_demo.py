@@ -2,6 +2,7 @@
 
     python -m scripts.seed_demo                  # users + simulated REIT holdings
     python -m scripts.seed_demo --with-property  # also TechPark One as a DRAFT property
+    python -m scripts.seed_demo --with-showcase  # also the 8 showcase properties, awaiting review
 
 Safe to run repeatedly: rows have fixed identifiers and are skipped when present.
 
@@ -31,7 +32,7 @@ TECHPARK_VALUATION = 100 * CRORE   # INR 100 crore
 TECHPARK_SUPPLY = 100_000          # ANSH
 TECHPARK_UNIT_VALUE = 10_000 * INR  # INR 10,000 per ANSH
 # Opening SIMULATED demo cash, so Aarav can pay for 500 ANSH (INR 50 lakh) from the demo wallet.
-OPENING_CASH = (("aarav", 1 * CRORE),)
+OPENING_CASH = (("aarav", 1 * CRORE),) + tuple((k, 50 * 100_000 * INR) for k in ("rohan", "priya", "vikram", "ananya", "neha", "arjun"))
 
 
 def sid(name: str) -> str:
@@ -46,6 +47,34 @@ USERS = [
     ("lender", "Axim Bank", "axim-bank@demo.tokansh.example", UserRole.LENDER, "axim-bank"),
     ("real-finance", "Real Finance", "real-finance@demo.tokansh.example", UserRole.LENDER, "real-finance"),
     ("horizon-credit", "Horizon Credit", "horizon-credit@demo.tokansh.example", UserRole.LENDER, "horizon-credit"),
+] + [(key, key.title(), f"{key}@demo.tokansh.example", UserRole.INVESTOR, key)
+     for key in ("rohan", "priya", "vikram", "ananya", "neha", "arjun")]  # showcase investors (from main)
+
+# Showcase catalogue (adopted from main's seed_showcase.py). Synthetic properties at an illustrative
+# INR 1,000 per ANSH, supply = valuation / 1,000. Seeded only as SUBMITTED application records:
+# approval, DRUNIX registration, issuance and holdings happen through the API
+# (scripts/provision_showcase.py), never by writing ledger-shaped rows here.
+SHOWCASE_PRICE = 1_000 * INR
+# (symbol, name, city, property type, size, valuation INR, description, risk note)
+SHOWCASE = [
+    ("OAK", "Silver Oak Residential Plot", "Wagholi, Pune", "RESIDENTIAL_PLOT", "2,400 sq. ft.", 6_000_000,
+     "A compact residential land parcel for owner-led tokenization.", "Vacant land; no rental income assumption."),
+    ("GREEN", "Green Acres Farmland", "Nashik", "AGRICULTURAL_LAND", "5 acres", 8_500_000,
+     "A productive agricultural parcel illustrating a non-urban property owner journey.",
+     "Agricultural use and weather exposure; no rental income assumption."),
+    ("NEST", "Urban Nest Residences", "Kharadi, Pune", "RESIDENTIAL_APARTMENT", "1,450 sq. ft.", 12_000_000,
+     "A residential unit positioned near a growing employment corridor.", "Residential vacancy and local market liquidity risk."),
+    ("CORNER", "Cornerstone Retail", "Indore", "COMMERCIAL_RETAIL", "1,800 sq. ft.", 15_000_000,
+     "A neighbourhood retail asset with a visible commercial use case.", "Tenant concentration and commercial vacancy risk."),
+    ("HILL", "Hillcrest Boutique Retreat", "Lonavala", "HOSPITALITY", "12 rooms", 35_000_000,
+     "A small hospitality asset demonstrating diversified property access.", "Seasonality and hospitality operating risk."),
+    ("METRO", "Metro Logistics Hub", "Chakan, Pune", "WAREHOUSE", "8,000 sq. ft.", 24_000_000,
+     "A logistics-oriented warehouse close to a major industrial corridor.", "Industrial tenant and logistics-cycle risk."),
+    ("PALM", "Palm Haven Villa", "North Goa", "HOLIDAY_VILLA", "3,200 sq. ft.", 27_500_000,
+     "A leisure property illustrating an owner-led hospitality opportunity.", "Seasonality and holiday-demand risk."),
+    ("SUMMIT", "Summit Business Centre", "Bhopal", "COMMERCIAL_OFFICE", "6,000 sq. ft.", 45_000_000,
+     "A larger commercial asset for demonstrating institutional-style property data.",
+     "Commercial leasing and valuation uncertainty."),
 ]
 
 # Synthetic REIT rows: invented names and values, labelled simulated (ADR-019).
@@ -62,7 +91,7 @@ def _add(session: Session, model, pk: str, **values) -> bool:
     return True
 
 
-def seed(session: Session, with_property: bool = False) -> dict:
+def seed(session: Session, with_property: bool = False, with_showcase: bool = False) -> dict:
     created = {"users": 0, "reit_holdings": 0, "properties": 0}
     for key, name, email, role, username in USERS:
         created["users"] += _add(session, m.User, sid(f"user:{key}"), full_name=name, email=email,
@@ -96,6 +125,27 @@ def seed(session: Session, with_property: bool = False) -> dict:
                     property_id=pid, purpose=purpose, property_value_minor=TECHPARK_VALUATION,
                     unit_value_minor=TECHPARK_UNIT_VALUE, valuation_source="TokANSH valuation simulator",
                     is_simulated=True, observed_at=OBSERVED))
+    if with_showcase:
+        session.flush()
+        for symbol, name, city, ptype, size, value_inr, desc, risk in SHOWCASE:
+            pid, valuation = sid(f"property:showcase:{symbol}"), value_inr * INR
+            if not _add(session, m.Property, pid, property_name=name, property_type=ptype,
+                        description=f"{desc} Size: {size}. Risk: {risk} Synthetic showcase property.",
+                        address=f"Demo address, {city}", city=city.split(", ")[-1], country="India",
+                        illustrative_valuation_minor=valuation, proposed_supply=valuation // SHOWCASE_PRICE,
+                        proposed_issue_price_minor=SHOWCASE_PRICE, issuer_id=sid("user:meera"),
+                        approval_status=PropertyStatus.SUBMITTED, friendly_symbol=symbol, is_synthetic=True):
+                continue
+            created["properties"] += 1
+            session.flush()
+            for dtype, label in [(DocumentType.TITLE_DEED, "Title deed (synthetic)"),
+                                 (DocumentType.VALUATION_REPORT, "Valuation report (synthetic)")]:
+                session.add(m.PropertyDocument(property_id=pid, document_type=dtype, document_name=label,
+                                               document_reference=f"demo://showcase/{symbol.lower()}/{dtype.value.lower()}"))
+            for purpose in (ValuationPurpose.ILLUSTRATIVE_MARKET, ValuationPurpose.COLLATERAL):
+                session.add(m.PropertyValuation(
+                    property_id=pid, purpose=purpose, property_value_minor=valuation, unit_value_minor=SHOWCASE_PRICE,
+                    valuation_source="TokANSH valuation simulator", is_simulated=True, observed_at=OBSERVED))
     session.commit()
     return created
 
@@ -103,10 +153,12 @@ def seed(session: Session, with_property: bool = False) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--with-property", action="store_true", help="also create TechPark One as a DRAFT property")
+    parser.add_argument("--with-showcase", action="store_true",
+                        help="also create the 8 showcase properties as SUBMITTED (awaiting review)")
     args = parser.parse_args()
     engine = init_engine()
     with Session(engine) as session:
-        print("seeded:", seed(session, with_property=args.with_property))
+        print("seeded:", seed(session, with_property=args.with_property, with_showcase=args.with_showcase))
 
 
 if __name__ == "__main__":

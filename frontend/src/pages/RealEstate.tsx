@@ -84,7 +84,7 @@ export function Registry() {
           : <div className="data-table-wrap"><table className="data-table w-full">
             <thead><tr><th>Property</th><th className="money">Supply</th><th>Approval</th><th>DRUNIX registration</th><th>Actions</th></tr></thead>
             <tbody>{items.map(p => <tr key={p.id}>
-              <td><div className="flex items-center gap-3"><PropertyThumb name={p.name} symbol={p.ansh_symbol}/><div><p className="font-semibold">{p.name}</p><p className="text-[11px] text-slate-500">{p.ansh_symbol} · {p.city} · {inr(p.valuation, true)} · {inr(p.issue_price)}/ANSH</p></div></div>
+              <td><div className="flex min-w-[260px] items-center gap-3"><PropertyThumb name={p.name} symbol={p.ansh_symbol}/><div><p className="font-semibold">{p.name}</p><p className="text-[11px] text-slate-500">{p.ansh_symbol} · {p.city} · {inr(p.valuation, true)} · {inr(p.issue_price)}/ANSH</p></div></div>
                 {p.ledger.approved_property_ref && <code className="text-[10px] text-slate-500">{p.ledger.approved_property_ref}</code>}</td>
               <td className="money">{integer(p.approved_supply ?? p.proposed_supply)}<p className="text-[10px] text-slate-400">{p.approved_supply ? 'approved' : 'proposed'}</p></td>
               <td><Status value={p.approval_status}/></td>

@@ -88,7 +88,8 @@ def api(tmp_path, ledger):
 
 
 LOGINS = {"meera": "meera", "admin": "admin", "aarav": "aarav", "lender": "axim-bank",
-          "real-finance": "real-finance", "horizon-credit": "horizon-credit"}
+          "real-finance": "real-finance", "horizon-credit": "horizon-credit",
+          **{k: k for k in ("rohan", "priya", "vikram", "ananya", "neha", "arjun")}}
 
 
 class Actor:

@@ -40,9 +40,9 @@ function Login(){
   catch(e){setError(e instanceof Error?e.message:'Sign-in failed.');}
   finally{setBusy(false);}
  }
- return <main className="grid min-h-screen grid-cols-1 bg-[#F4F6F9] lg:grid-cols-[.9fr_1.1fr]">
-  <section className="flex min-h-[290px] flex-col justify-between bg-[#102B4E] px-7 py-8 text-white sm:px-10 lg:min-h-screen lg:px-14 lg:py-12">
-   <div><img className="h-auto w-56 rounded-lg bg-white p-2" src="/images/tokansh-logo.webp" width={600} height={200} alt="TokANSH"/></div>
+ return <main className="premium-app login-surface grid min-h-screen grid-cols-1 lg:grid-cols-[.9fr_1.1fr]">
+  <section className="login-surface flex min-h-[290px] flex-col justify-between px-7 py-8 text-white sm:px-10 lg:min-h-screen lg:px-14 lg:py-12">
+   <div><img className="login-logo" src="/images/tokansh-logo.webp" width={600} height={200} alt="TokANSH"/></div>
    <div className="max-w-lg py-8 lg:py-20"><p className="text-xs font-bold uppercase tracking-[.18em] text-blue-200">DRUNIX Hackathon 2026</p>
     <h1 className="mt-5 text-3xl font-extrabold leading-tight text-white sm:text-4xl lg:text-5xl">Unlocking Real Estate,<br/><span className="text-blue-200">One Ansh at a Time.</span></h1>
     <p className="mt-5 max-w-md text-sm leading-7 text-blue-100/80">A professional workspace for fractional real estate interests, portfolio visibility, issuance, collateral and lifecycle tracking.</p>
@@ -50,21 +50,21 @@ function Login(){
    </div>
    <p className="text-xs text-blue-100/60">Synthetic demonstration · Simulated payments and lending · ANSH ledger on DRUNIX</p>
   </section>
-  <section className="flex items-center justify-center px-5 py-9 sm:px-8 lg:p-12">
+  <section className="login-surface flex items-center justify-center px-5 py-9 sm:px-8 lg:p-12">
    <div className="w-full max-w-[470px]">
     <p className="mb-2 text-xs font-bold uppercase tracking-[.14em] text-[#607D9B]">TokANSH / Demo Access</p>
     <h2 className="text-2xl font-extrabold text-[#102B4E]">Sign in to your workspace</h2>
     <p className="mb-7 mt-2 text-sm leading-6 text-slate-500">Select a demonstration account to explore the approved MVP workflows.</p>
-    <Card>
+    <Card className="login-panel">
      <form onSubmit={enter}>
       <fieldset className="space-y-3"><legend className="mb-3 text-sm font-bold text-[#102B4E]">Choose an account</legend>
-       {roleOptions.map(item=><label key={item.role} className={'flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors '+(selectedRole===item.role?'border-[#1769AA] bg-blue-50':'border-slate-200 bg-white hover:border-blue-300')}>
+       {roleOptions.map(item=><label key={item.role} className={'login-role-option flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors '+(selectedRole===item.role?'is-selected border-[#1769AA] bg-blue-50':'border-slate-200 bg-white hover:border-blue-300')}>
         <input className="mt-1 accent-[#1769AA]" type="radio" name="demo-role" value={item.role} checked={selectedRole===item.role} onChange={()=>{setSelectedRole(item.role);setUsername(item.usernames[0].value);}}/>
         <span><strong className="text-sm text-[#102B4E]">{item.label}</strong><span className="mt-1 block text-xs leading-5 text-slate-500">{item.description}</span></span>
        </label>)}
       </fieldset>
       <div className="mt-5 grid gap-3">
-       {selected&&selected.usernames.length>1&&<label className="grid gap-1.5 text-xs font-semibold text-[#102B4E]" htmlFor="login-institution">Institution
+       {selected&&selected.usernames.length>1&&<label className="grid gap-1.5 text-xs font-semibold text-[#102B4E]" htmlFor="login-institution">{selected.role==='LENDER'?'Institution':'Account'}
         <select id="login-institution" className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-700" value={username} onChange={e=>setUsername(e.target.value)}>
          {selected.usernames.map(u=><option key={u.value} value={u.value}>{u.label}</option>)}</select></label>}
        <label className="grid gap-1.5 text-xs font-semibold text-[#102B4E]" htmlFor="login-password">Password

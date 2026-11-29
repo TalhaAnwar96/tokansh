@@ -31,8 +31,9 @@ export function clearDemoSession(store?: SessionStorageLike | null): void {
 export const roleOptions: {role: Role; label: string; description: string; usernames: {value: string; label: string}[]}[] = [
   {role: 'ISSUER', label: 'Admin / Issuer (Meera)', description: 'Property registry, approval, issuance, listings and distributions',
     usernames: [{value: 'meera', label: 'Meera'}]},
-  {role: 'INVESTOR', label: 'Investor (Aarav)', description: 'Marketplace, portfolio, purchases, pledge, simulated loan, wallet and income',
-    usernames: [{value: 'aarav', label: 'Aarav'}]},
+  {role: 'INVESTOR', label: 'Investor', description: 'Marketplace, portfolio, purchases, pledge, simulated loan, wallet and income',
+    usernames: ['aarav', 'rohan', 'priya', 'vikram', 'ananya', 'neha', 'arjun']
+      .map(value => ({value, label: value[0].toUpperCase() + value.slice(1) + (value === 'aarav' ? ' (demo script)' : ' (showcase)')}))},
   {role: 'LENDER', label: 'Lender', description: 'Simulated credit assessment, approval and disbursement for one institution',
     usernames: [{value: 'axim-bank', label: 'Axim Bank'}, {value: 'real-finance', label: 'Real Finance'},
       {value: 'horizon-credit', label: 'Horizon Credit'}]},

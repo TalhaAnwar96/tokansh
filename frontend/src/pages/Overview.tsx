@@ -14,7 +14,8 @@ import {Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxi
 import {PropertyThumb} from './RealEstate';
 import type {Holding} from '../api/contracts';
 
-const AVAILABLE = '#1769AA', PLEDGED = '#D08C1E';  // validated pair (CVD ΔE 26.7); exact figures in the table below
+// Validated on the premium dark surface #111925 (lightness band, chroma, CVD and contrast all pass).
+const AVAILABLE = '#4A8FE0', PLEDGED = '#BF9530', SURFACE = '#111925', GRID = '#2B3647', INK = '#D7DCE4', MUTED = '#A5AFBD';
 
 /** Available vs pledged ANSH per holding, from the committed-ledger projection. */
 function AllocationChart({rows}: {rows: Holding[]}) {
@@ -22,15 +23,16 @@ function AllocationChart({rows}: {rows: Holding[]}) {
   return <div role="img" aria-label={'ANSH units by holding: ' + rows.map(h => `${h.ansh_symbol} ${h.available_units} available, ${h.pledged_units} pledged`).join('; ')}>
     <ResponsiveContainer width="100%" height={Math.max(120, 56 * rows.length + 60)}>
       <BarChart data={chartData} layout="vertical" margin={{top: 4, right: 16, bottom: 4, left: 8}} barCategoryGap="30%">
-        <CartesianGrid horizontal={false} stroke="#E2E8F0"/>
-        <XAxis type="number" allowDecimals={false} tick={{fontSize: 11, fill: '#64748B'}} axisLine={false} tickLine={false}
+        <CartesianGrid horizontal={false} stroke={GRID}/>
+        <XAxis type="number" allowDecimals={false} tick={{fontSize: 11, fill: MUTED}} axisLine={false} tickLine={false}
           tickFormatter={v => integer(v)}/>
-        <YAxis type="category" dataKey="name" width={120} tick={{fontSize: 11, fill: '#334155'}} axisLine={false} tickLine={false}/>
-        <Tooltip cursor={{fill: 'rgba(148,163,184,.12)'}} formatter={(v, k) => [integer(Number(v)) + ' ANSH', String(k) === 'available' ? 'Available' : 'Pledged'] as [string, string]}
+        <YAxis type="category" dataKey="name" width={150} tick={{fontSize: 11, fill: INK}} axisLine={false} tickLine={false}/>
+        <Tooltip cursor={{fill: 'rgba(148,163,184,.10)'}} contentStyle={{background: '#192331', border: '1px solid #2B3647', borderRadius: 8, color: INK}}
+          labelStyle={{color: INK, fontWeight: 600}} itemStyle={{color: INK}} formatter={(v, k) => [integer(Number(v)) + ' ANSH', String(k) === 'available' ? 'Available' : 'Pledged'] as [string, string]}
           labelFormatter={label => chartData.find(d => d.name === label)?.property ?? String(label)}/>
-        <Legend iconType="square" wrapperStyle={{fontSize: 12}} formatter={v => v === 'available' ? 'Available (transferable)' : 'Pledged (transfer-restricted)'}/>
-        <Bar dataKey="available" stackId="u" fill={AVAILABLE} stroke="#fff" strokeWidth={2}/>
-        <Bar dataKey="pledged" stackId="u" fill={PLEDGED} stroke="#fff" strokeWidth={2} radius={[0, 4, 4, 0]}/>
+        <Legend iconType="square" wrapperStyle={{fontSize: 12, color: INK}} formatter={v => v === 'available' ? 'Available (transferable)' : 'Pledged (transfer-restricted)'}/>
+        <Bar dataKey="available" stackId="u" fill={AVAILABLE} stroke={SURFACE} strokeWidth={2}/>
+        <Bar dataKey="pledged" stackId="u" fill={PLEDGED} stroke={SURFACE} strokeWidth={2} radius={[0, 4, 4, 0]}/>
       </BarChart>
     </ResponsiveContainer>
   </div>;
