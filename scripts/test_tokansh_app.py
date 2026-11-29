@@ -147,7 +147,7 @@ class LifecycleTests(unittest.TestCase):
         self.assertFalse(db.exists())
         with sqlite3.connect(db) as connection:
             connection.execute('CREATE TABLE alembic_version(version_num TEXT)')
-            connection.execute("INSERT INTO alembic_version VALUES ('0005_showcase_metadata')")
+            connection.execute("INSERT INTO alembic_version VALUES ('0006_secondary_offerings')")
             for table in ('properties','application_operations','property_events'):connection.execute('CREATE TABLE '+table+'(id TEXT)')
             connection.execute('CREATE TABLE ledger_operations(operation_id TEXT,property_id TEXT,state TEXT,artifact_json TEXT,transaction_id TEXT)')
         db.chmod(0o600);before=db.read_bytes()
@@ -170,10 +170,10 @@ class LifecycleTests(unittest.TestCase):
         db=data/'tokansh.db'
         with sqlite3.connect(db) as connection:
             connection.execute('CREATE TABLE alembic_version(version_num TEXT)')
-            connection.execute("INSERT INTO alembic_version VALUES ('0003_demo_cash')")
+            connection.execute("INSERT INTO alembic_version VALUES ('0005_showcase_metadata')")
         db.chmod(0o600)
         with patch.dict(os.environ,{},clear=True):
-            with self.assertRaisesRegex(app.Failure,'0005_showcase_metadata'):
+            with self.assertRaisesRegex(app.Failure,'0006_secondary_offerings'):
                 app.configuration()
 
     def test_concurrent_command_lock_and_health_timeout(self):

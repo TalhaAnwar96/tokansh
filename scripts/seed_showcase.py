@@ -158,8 +158,8 @@ def backup_database() -> Path:
         raise RuntimeError(f"Persistent database is unavailable: {source}")
     with sqlite3.connect(source) as connection:
         revision = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-        if revision != ("0005_showcase_metadata",):
-            raise RuntimeError(f"Expected migration 0005_showcase_metadata, found {revision!r}")
+        if revision != ("0006_secondary_offerings",):
+            raise RuntimeError(f"Expected migration 0006_secondary_offerings, found {revision!r}")
         integrity = connection.execute("PRAGMA integrity_check").fetchone()
         if integrity != ("ok",):
             raise RuntimeError(f"Persistent database integrity check failed: {integrity!r}")
