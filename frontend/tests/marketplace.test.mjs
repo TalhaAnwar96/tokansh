@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequest} from '../src/api/client.ts';
-import {deriveSupply,parsePortfolio,propertyTokenId} from '../src/api/properties.ts';
+import {deriveSupply,holdingReservationBreakdown,parsePortfolio,propertyTokenId} from '../src/api/properties.ts';
+import {latestCashEntries} from '../src/api/demoFinance.ts';
 import {parseOffering,parseOfferings,parsePurchase,parseWalletBalance,purchaseStorageKey,readPurchaseRecovery,visibleOfferings,writePurchaseRecovery} from '../src/api/marketplace.ts';
 
 const issuer='00000000-0000-4000-8000-000000000003';
@@ -66,4 +67,18 @@ test('portfolio parser preserves independent property identity and rejects fabri
  assert.throws(()=>parsePortfolio({...portfolio,items:[{...portfolio.items[1],owned_units:0}]},buyer),{code:'MALFORMED_RESPONSE'});
  assert.throws(()=>parsePortfolio({...portfolio,items:[{...portfolio.items[0],ansh_id:'ANSH-wrong-property'}]},buyer),{code:'MALFORMED_RESPONSE'});
  assert.throws(()=>parsePortfolio({...portfolio,aggregate:{...portfolio.aggregate,status:'COMPLETE',total_indicative_value_minor:'100000'}},buyer),{code:'MALFORMED_RESPONSE'});
+});
+
+test('portfolio reservations keep held, lent and authoritative available units distinct',()=>{
+ const item={owned_units:100,pledged_units:20,offering_committed_units:5,transferable_units:70};
+ assert.deepEqual(holdingReservationBreakdown(item),{held:100,lent:20,available:70,other:10,marketplace:5});
+ assert.equal(holdingReservationBreakdown({...item,transferable_units:null}).available,null);
+});
+
+test('wallet activity is limited to ten actual entries in newest-first order',()=>{
+ const entries=Array.from({length:11},(_,index)=>({id:`entry-${index}`,kind:'DEMO_FUNDS',amount_minor:'100',balance_after_minor:'100',loan_id:null,created_at:`2026-01-${String(index+1).padStart(2,'0')}T00:00:00Z`,currency:'INR',simulated:true,status:'SIMULATED_COMPLETED'}));
+ const latest=latestCashEntries(entries);
+ assert.equal(latest.length,10);
+ assert.equal(latest[0].id,'entry-10');
+ assert.equal(latest.at(-1).id,'entry-1');
 });

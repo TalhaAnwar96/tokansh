@@ -6,6 +6,7 @@ import {investorDemo} from '../api/transfers';
 import {parseEligibility,parseLoan} from '../api/financing';
 import type {FinanceCommand} from '../api/financing';
 import {RequestError} from '../api/client';
+import {refreshInvestorObservations} from './invalidation';
 
 export function useFinancing(propertyId='',lenderId='axim-bank'){
  const {role,mode,backendConfigured,demoSession,session}=useApp(),cache=useQueryClient();
@@ -30,8 +31,8 @@ export function useFinancing(propertyId='',lenderId='axim-bank'){
   }finally{pending.current=false;}
  },onSuccess:(loan)=>{
   cache.setQueryData(['financing','loans',userId,sessionLenderId],(old:ReturnType<typeof parseLoan>[]|undefined)=>[loan,...(old||[]).filter(v=>v.id!==loan.id)]);
-  void cache.invalidateQueries({queryKey:['financing']});void cache.invalidateQueries({queryKey:['wallet']});
+  if(role==='INVESTOR')void refreshInvestorObservations(cache,userId);else{void cache.invalidateQueries({queryKey:['financing']});void cache.invalidateQueries({queryKey:['wallet']});}
  }});
  return {role,loans,eligibility,mutation,apply:(command:FinanceCommand)=>mutation.mutateAsync({command}),action:(id:string,action:string)=>mutation.mutateAsync({id,action}),
-  refresh:()=>{void cache.invalidateQueries({queryKey:['financing']});void cache.invalidateQueries({queryKey:['wallet']});},newApplication:()=>{key.current=null;mutation.reset();}};
+  refresh:()=>{if(role==='INVESTOR')void refreshInvestorObservations(cache,userId);else{void cache.invalidateQueries({queryKey:['financing']});void cache.invalidateQueries({queryKey:['wallet']});}},newApplication:()=>{key.current=null;mutation.reset();}};
 }

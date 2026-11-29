@@ -117,7 +117,7 @@ test('connected marketplace disables purchase when authoritative wallet data is 
  cache.setQueryData(['marketplace-properties'],[]);
  const html=renderToStaticMarkup(h(QueryClientProvider,{client:cache},h(MemoryRouter,null,h(AppProvider,null,h(InvestorProvider,null,h(ConnectedMarketplace))))));
  assert.match(html,/Available cash/);assert.match(html,/Unavailable/);
- assert.match(html,/disabled=""[^>]*>Purchase existing ANSH/s);
+ assert.match(html,/disabled=""[^>]*>Purchase ANSH/s);
  assert.doesNotMatch(html,/500 ANSH|100,000 ANSH|COMMITTED_VALID|Simulated payment outcome/);
  cache.clear();
 });

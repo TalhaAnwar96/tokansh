@@ -15,6 +15,10 @@ export function parseLenders(value:unknown):Lender[]{
 export function parseCash(value:unknown,holder:string):Cash{if(!isRecord(value)||value.investor_id!==holder||!amount(value.balance_minor)||value.currency!=='INR'||value.simulated!==true)return invalid();return value as Cash;}
 export function parseEntry(value:unknown):CashEntry{if(!isRecord(value)||typeof value.id!=='string'||!['DEMO_FUNDS','WITHDRAWAL','DISBURSEMENT','REPAYMENT'].includes(String(value.kind))||!amount(value.amount_minor)||value.amount_minor==='0'||!amount(value.balance_after_minor)||value.currency!=='INR'||value.simulated!==true||value.status!=='SIMULATED_COMPLETED'||typeof value.created_at!=='string'||!Number.isFinite(Date.parse(value.created_at))||!(value.loan_id===null||typeof value.loan_id==='string'))return invalid();return value as CashEntry;}
 
+export function latestCashEntries(entries:readonly CashEntry[],limit=10):CashEntry[]{
+ return [...entries].sort((a,b)=>{const byDate=Date.parse(b.created_at)-Date.parse(a.created_at);return byDate||b.id.localeCompare(a.id);}).slice(0,limit);
+}
+
 /** Stable cash key survives navigation. Only explicit confirmation sends a request. */
 export function createCashFlow(store:()=>Pick<Storage,'getItem'|'setItem'|'removeItem'>,newKey:()=>string,userId='anonymous'){
  let pending=false;

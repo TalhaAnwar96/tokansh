@@ -6,6 +6,7 @@ import {request} from '../api/transport';
 import {route} from '../api/contracts';
 import {createTransferFlow,parseBalance} from '../api/transfers';
 import {parsePortfolio} from '../api/properties';
+import {refreshInvestorObservations} from './invalidation';
 function recoveryStorage():Pick<Storage,'getItem'|'setItem'|'removeItem'>{
  if(typeof window==='undefined')return {getItem:()=>null,setItem:()=>{},removeItem:()=>{}};
  try{return window.sessionStorage;}catch{return {getItem:()=>{throw new Error();},setItem:()=>{throw new Error();},removeItem:()=>{throw new Error();}};}
@@ -26,10 +27,9 @@ function useInvestorSession(userId:string|undefined,enabled:boolean){
  useEffect(()=>{
   const result=snapshot.attempt?.result;
   if(enabled&&result?.state==='COMMITTED_VALID'&&refreshed.current!==result.operation_id){
-   refreshed.current=result.operation_id;void cache.invalidateQueries({queryKey:['ansh-balances']});
-   void cache.invalidateQueries({queryKey:['financing']});
+   refreshed.current=result.operation_id;void refreshInvestorObservations(cache,userId);
   }
- },[enabled,snapshot.attempt?.result,cache]);
+ },[enabled,snapshot.attempt?.result,cache,userId]);
  return {flow,snapshot,balances,portfolio,live:balances.isSuccess&&!balances.isFetching?balances.data:null};
 }
 const context=createContext<ReturnType<typeof useInvestorSession>|null>(null);

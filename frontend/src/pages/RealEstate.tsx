@@ -14,6 +14,7 @@ import {Card,Metric,SectionHeading} from '../components/ui/card';
 import {ReviewDialog} from '../components/ui/dialog';
 import {Field,SelectField,DataRow} from '../components/ui/form';
 import {PreviewWarning,Status} from '../components/ui/status';
+import {refreshInvestorObservations} from '../app/invalidation';
 function TransitionTimeline({phase}:{phase:string}){
  const labels=['Order created','Business validation','Payment processing','DRUNIX submission','Ledger commitment','Portfolio projection'];
  return <ol className="space-y-4">{labels.map((label,i)=><li key={label} className="flex items-start gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-[#1769AA]">{i+1}</span><div><p className="text-sm font-semibold text-slate-700">{label}</p><p className="mt-1 text-xs text-slate-500">{i<3?'Supporting workflow stage':i===3?'Submission requires Python and DRUNIX':i===4?'Only actual commit permits success':'Only refresh after verified commit'}</p></div><Status value={i===0&&phase==='PURCHASED'?'PREVIEW_ONLY':'UNAVAILABLE'}/></li>)}</ol>;
@@ -34,7 +35,7 @@ function ConnectedRegistry(){
  const create=useMutation({mutationFn:async()=>{
    const payload:NewProperty={name,location,category,valuation,proposed_supply:supply!,currency:'INR'};
    return parseProperty(await request<unknown>(route.properties,{method:'POST',body:payload,idempotencyKey:key.current,correlationId:key.current}));
-  },onSuccess:()=>{setError('');key.current=idempotency();void queryClient.invalidateQueries({queryKey:['issuer-properties',session?.user_id]});},onError:value=>setError(errorFeedback(value))});
+  },onSuccess:()=>{setError('');key.current=idempotency();void refreshInvestorObservations(queryClient,session?.user_id);},onError:value=>setError(errorFeedback(value))});
  const valid=name.trim().length>2&&location.trim().length>2&&supply!==null;
  return <><SectionHeading title="Property Registry" description="Create an application as the authenticated investor. Approval and DRUNIX registration remain separate backend workflows."/>
   <div className="grid gap-4 lg:grid-cols-3"><Metric label="Authenticated issuer" value={session?.display_name||'Unavailable'} description="Issuer identity comes from the bearer session"/><Metric label="Initial issue price" value="₹1,000" description="Backend-configured default"/><Metric label="Calculated ANSH supply" value={supply===null?'Invalid':integer(supply)} description="Approved value ÷ issue price"/></div>
@@ -117,7 +118,7 @@ function ConnectedIssuance(){
    const result=parseIssuance(await request<unknown>(route.issuances,{method:'POST',body:{property_id:selected.id,quantity:selected.approved_supply,issue_price_minor:issuePrice,currency:'INR'},idempotencyKey:key,correlationId:key}));
    if(typeof window!=='undefined')writeIssuanceRecovery(window.sessionStorage,`tokansh-issuance-v1:${session!.user_id}:${selected.id}`,{key,operationId:result.operation_id,result});
    return result;
-  },onSuccess:result=>{setOperation(result);setError('');void queryClient.invalidateQueries({queryKey:['issuer-properties',session?.user_id]});void queryClient.invalidateQueries({queryKey:['issuer-balance',session?.user_id,selected?.id]});},onError:value=>setError(errorFeedback(value))});
+  },onSuccess:result=>{setOperation(result);setError('');if(result.state==='COMMITTED_VALID')void refreshInvestorObservations(queryClient,session?.user_id);},onError:value=>setError(errorFeedback(value))});
  const alreadyIssued=Boolean(operation&&['COMMITTED_VALID','COMMITTED_INVALID','SUBMITTED','SUBMISSION_PENDING','UNKNOWN','RECONCILIATION_REQUIRED'].includes(operation.state))||Boolean(balance.data&&selected&&balance.data>0);
  return <><SectionHeading title="ANSH Issuance" description="Issue the complete approved supply to the authenticated property issuer after committed registration."/>
   <div className="grid gap-4 md:grid-cols-3"><Metric label="Authenticated issuer" value={session?.display_name||'Unavailable'} description="Derived from the bearer session"/><Metric label="Selected property" value={selected?.name||'None'} description={selected?propertyDisplaySymbol(selected.id,selected.ansh_symbol):'Create a property first'}/><Metric label="Issued supply" value={ledgerState.data?integer(ledgerState.data.issued_supply):'—'} description="Authoritative DRUNIX state"/></div>

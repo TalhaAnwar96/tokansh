@@ -108,6 +108,14 @@ export function parsePortfolio(value:unknown,investorId:string):PortfolioRecord{
  return {...value,items} as PortfolioRecord;
 }
 
+export type HoldingReservationBreakdown={held:number;lent:number;available:number|null;other:number|null;marketplace:number};
+/** The API's transferable_units is authoritative; it includes reservations beyond collateral. */
+export function holdingReservationBreakdown(item:Pick<PortfolioItem,'owned_units'|'pledged_units'|'offering_committed_units'|'transferable_units'>):HoldingReservationBreakdown{
+ const held=item.owned_units??0;
+ const available=item.transferable_units;
+ return {held,lent:item.pledged_units,available,other:available===null?null:Math.max(0,held-item.pledged_units-available),marketplace:item.offering_committed_units};
+}
+
 export type IssuanceRecovery={key:string;operationId?:string;result?:IssuanceResult};
 export function issuanceStorageKey(userId:string,propertyId:string){return `tokansh-issuance-v1:${userId}:${propertyId}`;}
 export function readIssuanceRecovery(store:Pick<Storage,'getItem'>|null|undefined,key:string):IssuanceRecovery|null{
