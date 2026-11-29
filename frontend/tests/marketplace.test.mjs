@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequest} from '../src/api/client.ts';
-import {deriveSupply,holdingReservationBreakdown,parsePortfolio,propertyTokenId} from '../src/api/properties.ts';
+import {canListSecondarySale,deriveSupply,holdingReservationBreakdown,parsePortfolio,propertyTokenId} from '../src/api/properties.ts';
 import {latestCashEntries} from '../src/api/demoFinance.ts';
 import {parseOffering,parseOfferings,parsePurchase,parseWalletBalance,purchaseStorageKey,readPurchaseRecovery,visibleOfferings,writePurchaseRecovery} from '../src/api/marketplace.ts';
 
@@ -81,6 +81,17 @@ test('portfolio reservations keep held, lent and authoritative available units d
  const item={owned_units:100,pledged_units:20,offering_committed_units:5,transferable_units:70};
  assert.deepEqual(holdingReservationBreakdown(item),{held:100,lent:20,available:70,other:10,marketplace:5});
  assert.equal(holdingReservationBreakdown({...item,transferable_units:null}).available,null);
+});
+
+test('secondary sale eligibility supports non-issuer holders and fails closed for unavailable balances',()=>{
+ const holder={registration_status:'REGISTERED',issuance_status:'ISSUED',transferable_units:70};
+ assert.equal(canListSecondarySale(holder),true);
+ assert.equal(canListSecondarySale({...holder,transferable_units:0}),false);
+ assert.equal(canListSecondarySale({...holder,transferable_units:null}),false);
+ assert.equal(canListSecondarySale({...holder,issuance_status:'REGISTERED'}),false);
+ const activeSecondary=parseOffering({...base,seller_id:buyer,seller_name:'Aarav',sale_type:'SECONDARY'});
+ assert.equal(activeSecondary.status,'ACTIVE');
+ assert.equal(activeSecondary.seller_id,buyer);
 });
 
 test('wallet activity is limited to ten actual entries in newest-first order',()=>{

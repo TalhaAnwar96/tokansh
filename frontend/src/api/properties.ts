@@ -115,6 +115,9 @@ export function holdingReservationBreakdown(item:Pick<PortfolioItem,'owned_units
  const available=item.transferable_units;
  return {held,lent:item.pledged_units,available,other:available===null?null:Math.max(0,held-item.pledged_units-available),marketplace:item.offering_committed_units};
 }
+export function canListSecondarySale(item:Pick<PortfolioItem,'registration_status'|'issuance_status'|'transferable_units'>):boolean{
+ return item.registration_status==='REGISTERED'&&item.issuance_status==='ISSUED'&&item.transferable_units!==null&&item.transferable_units>0;
+}
 
 export type IssuanceRecovery={key:string;operationId?:string;result?:IssuanceResult};
 export function issuanceStorageKey(userId:string,propertyId:string){return `tokansh-issuance-v1:${userId}:${propertyId}`;}
