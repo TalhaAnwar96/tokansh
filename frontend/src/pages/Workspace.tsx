@@ -77,6 +77,7 @@ function LenderActivity(){
  const pageSize=5,totalPages=Math.max(1,Math.ceil(visible.length/pageSize)),currentPage=Math.min(page,totalPages),pageLoans=visible.slice((currentPage-1)*pageSize,currentPage*pageSize);
  const summary=lenderSummary(loans,cutoff);
  useEffect(()=>{setPage(1);setExpanded(null)},[range,filter,query]);
+ useEffect(()=>{setExpanded(null);setSelectedLoan(null)},[session?.user_id,session?.organization_id]);
  if(mode!=='real')return <><div className="lender-activity-header"><p>Monitor financing activity, application lifecycles and audit evidence.</p></div><Card className="lender-activity-empty"><p className="lender-activity-empty-title">Connected lender activity unavailable</p><p>Read-only financing activity is available when the connected lender workspace is active.</p></Card></>;
  const filters:ActivityFilter[]=['ALL','PENDING','APPROVED','DISBURSED','CLOSED','REJECTED'];
  return <div className="lender-activity">

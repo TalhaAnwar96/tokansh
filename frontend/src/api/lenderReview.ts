@@ -3,6 +3,15 @@ import type {FinanceState,Loan} from './financing.ts';
 export type ReviewFilter='ALL'|'PENDING'|'APPROVED';
 export type ReviewProperty={name?:string;location?:string;category?:string;ansh_symbol?:string};
 
+export function resolveSelectedApplicationId(requestedId:string|null,loans:ReadonlyArray<Pick<Loan,'id'>>):string|null{
+ if(!requestedId)return null;
+ return loans.some(loan=>loan.id===requestedId)?requestedId:null;
+}
+
+export function retainSelectedApplicationId(selectedId:string|null,loans:ReadonlyArray<Pick<Loan,'id'>>):string|null{
+ return selectedId&&loans.some(loan=>loan.id===selectedId)?selectedId:null;
+}
+
 export function reviewCategory(state:FinanceState):Exclude<ReviewFilter,'ALL'>|null{
  if(state==='APPLIED'||state==='ASSESSED')return 'PENDING';
  if(state==='APPROVED')return 'APPROVED';

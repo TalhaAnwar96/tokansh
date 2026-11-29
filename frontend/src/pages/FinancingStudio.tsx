@@ -19,7 +19,7 @@ import {LenderLoanDrawer} from './Workspace';
 import {useQuery} from '@tanstack/react-query';
 import {propertyImageFor} from '../demo/propertyImages';
 import {request} from '../api/transport';
-import {filterReviewApplications,operationalReviewCounts,reviewAction,reviewActionLabel} from '../api/lenderReview';
+import {filterReviewApplications,operationalReviewCounts,resolveSelectedApplicationId,retainSelectedApplicationId,reviewAction,reviewActionLabel} from '../api/lenderReview';
 import type {ReviewFilter,ReviewProperty} from '../api/lenderReview';
 function LenderApplicationReview({loans,properties,onDetails,onDecision}:{loans:Loan[];properties:Record<string,ReviewProperty>;onDetails:(id:string)=>void;onDecision:(id:string,action:string)=>void}){
  const [filter,setFilter]=useState<ReviewFilter>('ALL'),[query,setQuery]=useState(''),[page,setPage]=useState(1);
@@ -38,7 +38,7 @@ function LenderApplicationReview({loans,properties,onDetails,onDecision}:{loans:
 
 export function FinancingStudio(){
  const {session,mode,backendConfigured}=useApp(),{portfolio}=useInvestor(),institution=session?.organization_id||'',catalogue=useLenders();
- const [params]=useSearchParams();
+ const [params,setParams]=useSearchParams();
  const eligibleProperties=portfolio.data?.items.filter(item=>item.observation_status==='AVAILABLE'&&item.owned_units!==null&&item.owned_units>0)||[];
  const [selectedPropertyId,setSelectedPropertyId]=useState('');
  useEffect(()=>{if(!selectedPropertyId&&eligibleProperties[0])setSelectedPropertyId(eligibleProperties[0].property_id);},[eligibleProperties,selectedPropertyId]);
@@ -49,7 +49,7 @@ export function FinancingStudio(){
  const [step,setStep]=useState(1),[quantity,setQuantity]=useState('1'),[offerKey,setOffer]=useState(''),[tenure,setTenure]=useState(0);
  const [selected,setSelected]=useState<string|null>(null),[review,setReview]=useState<string|null>(null);
  const isLender=role==='LENDER';
- const current=loans.data?.find(l=>l.id===selected)||loans.data?.[0];
+ const current=selected?loans.data?.find(l=>l.id===selected):isLender?undefined:loans.data?.[0];
  const allOffers=catalogue.data?.flatMap(l=>l.offers.map(o=>({l,o})))||[];
  const chosen=allOffers.find(({l,o})=>l.id+':'+o.id===offerKey);
  const eligible=eligibility.isSuccess&&!eligibility.isFetching?eligibility.data:null;
@@ -60,8 +60,11 @@ export function FinancingStudio(){
  estimate=financeQuote(q,command.unit_value_minor,command.ltv_percent,command.annual_rate_bps,months);
  }catch{command=null;}}
  async function confirm(){if(review==='apply'&&command){const loan=await apply(command);setSelected(loan.id);setStep(4);}else if(current&&review)await action(current.id,review);setReview(null);}
- useEffect(()=>{const requested=params.get('application');if(requested&&loans.data?.some(loan=>loan.id===requested))setSelected(requested);},[params,loans.data]);
- if(isLender)return <><LenderApplicationReview loans={loans.data||[]} properties={lenderPropertyMap} onDetails={id=>setSelected(id)} onDecision={(id,value)=>{setSelected(id);setReview(value)}}/>{current&&<LenderLoanDrawer loan={current} property={lenderPropertyMap[current.property_id]} onClose={()=>setSelected(null)}/>}<ReviewDialog key={institution+':'+(current?.id||'new')+':'+review} open={!!review} onOpenChange={value=>!value&&setReview(null)} title={review==='assess'?'Review financing application':review==='approve'?'Approve financing application':'Disburse approved loan'} description="Application record only. No real money, legal pledge or on-chain lock." busy={mutation.isPending} onConfirm={confirm}><p>{current?.lender_name||current?.lender_id||institution} · {current?.quantity} ANSH</p><p className="mt-3 text-sm">{current?moneyINR(current.principal_minor):'—'}</p></ReviewDialog></>;
+ function closeSelected(){setSelected(null);setReview(null);if(params.has('application')){const next=new URLSearchParams(params);next.delete('application');setParams(next,{replace:true});}}
+ useEffect(()=>{setSelected(null);setReview(null);},[session?.user_id,session?.organization_id,role]);
+ useEffect(()=>{if(selected&&loans.data)setSelected(retainSelectedApplicationId(selected,loans.data));},[selected,loans.data]);
+ useEffect(()=>{const requested=params.get('application');const resolved=resolveSelectedApplicationId(requested,loans.data||[]);if(resolved)setSelected(resolved);},[params,loans.data]);
+ if(isLender)return <><LenderApplicationReview loans={loans.data||[]} properties={lenderPropertyMap} onDetails={id=>setSelected(id)} onDecision={(id,value)=>{setSelected(id);setReview(value)}}/>{current&&<LenderLoanDrawer loan={current} property={lenderPropertyMap[current.property_id]} onClose={closeSelected}/>}<ReviewDialog key={institution+':'+(current?.id||'new')+':'+review} open={!!review} onOpenChange={value=>!value&&setReview(null)} title={review==='assess'?'Review financing application':review==='approve'?'Approve financing application':'Disburse approved loan'} description="Application record only. No real money, legal pledge or on-chain lock." busy={mutation.isPending} onConfirm={confirm}><p>{current?.lender_name||current?.lender_id||institution} · {current?.quantity} ANSH</p><p className="mt-3 text-sm">{current?moneyINR(current.principal_minor):'—'}</p></ReviewDialog></>;
  return <><SectionHeading title="Liquidity, without selling" description="Put your ANSH holdings to work. Compare illustrative lender offers and track your request." action={<Button variant="secondary" disabled={loans.isFetching||mutation.isPending} onClick={refresh}><RefreshCw size={15}/> Refresh</Button>}/>
  {catalogue.error&&<p role="alert" className="my-4 text-sm text-red-700">{errorFeedback(catalogue.error)}</p>}
  {!isLender&&eligibility.error&&<p role="alert" className="my-4 text-sm text-red-700">{errorFeedback(eligibility.error)} Financing requires a fresh ownership read. Migration 0003 may be required.</p>}
