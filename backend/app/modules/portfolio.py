@@ -13,7 +13,7 @@ from app.core.errors import ApiError, forbidden
 from app.core.money import from_minor
 from app.core.serial import envelope, iso
 from app.db import models as m
-from app.db.enums import PledgeStatus, UserRole, ValuationPurpose
+from app.db.enums import OperationStatus, PledgeStatus, UserRole, ValuationPurpose
 from app.ledger import executor
 from app.ledger.port import LedgerPort
 from app.modules import symbols
@@ -46,7 +46,8 @@ def ansh_holdings(db: Session, owner: m.User, ledger: LedgerPort | None = None) 
         prop = db.get(m.Property, iss.property_id)
         unit = _market_unit(db, prop.id)
         row = {"issuance_id": iss.id, "ansh_asset_id": iss.ansh_asset_id, "property_id": prop.id,
-               "property_name": prop.property_name, "ansh_symbol": symbols.display(prop), "owned_units": pos.owned_quantity,
+               "property_name": prop.property_name, "ansh_symbol": symbols.display(prop),
+               "property_type": prop.property_type, "city": prop.city, "owned_units": pos.owned_quantity,
                "pledged_units": pos.pledged_quantity, "available_units": pos.available_quantity,
                "acquisition_cost": from_minor(pos.acquisition_cost_minor),
                "illustrative_unit_value": from_minor(unit),
@@ -100,6 +101,40 @@ def summary(db: Session, owner: m.User) -> dict:
             "currency": "INR"}
 
 
+def history(db: Session, owner: m.User) -> dict:
+    """The owner's ANSH holdings after each committed DRUNIX operation that changed them.
+
+    Units and cost basis are reconstructed from committed operations only (the same deltas
+    the projection applies). The value line prices every point at today's simulated
+    illustrative unit value, so it shows how holdings grew, not a market price history.
+    """
+    ops = db.scalars(sa.select(m.LedgerOperation)
+                     .where(m.LedgerOperation.status == OperationStatus.COMMITTED)
+                     .order_by(m.LedgerOperation.confirmed_at, m.LedgerOperation.block_number)).all()
+    units: dict[str, int] = {}
+    cost = 0
+    unit_value: dict[str, int | None] = {}
+    points = []
+    for op in ops:
+        payload = executor.payload_of(op)
+        mine = [d for d in payload.get("deltas", []) if d.get("user_id") == owner.id]
+        if not mine or "issuance_id" not in payload:
+            continue
+        iss_id = payload["issuance_id"]
+        for d in mine:
+            units[iss_id] = units.get(iss_id, 0) + d.get("owned", 0)
+            cost += d.get("cost_minor", 0)
+        if iss_id not in unit_value:
+            unit_value[iss_id] = _market_unit(db, db.get(m.AnshIssuance, iss_id).property_id)
+        value = sum(q * (unit_value.get(i) or 0) for i, q in units.items())
+        points.append({"at": iso(op.confirmed_at), "transaction_id": op.transaction_id,
+                       "block_number": op.block_number, "owned_units": sum(units.values()),
+                       "cost_basis": from_minor(cost), "illustrative_value": from_minor(value)})
+    return {"points": points, "currency": "INR", "source": "DRUNIX_PROJECTION",
+            "valuation_basis": "Current simulated illustrative unit values applied to each point",
+            "valuation_is_simulated": True}
+
+
 def _minor(value: str) -> int:
     whole, _, frac = value.partition(".")
     sign = -1 if whole.startswith("-") else 1
@@ -119,6 +154,11 @@ def get_ansh(user_id: str, request: Request, verify: bool = False, db: Session =
              viewer: m.User = Depends(current_user), ledger: LedgerPort = Depends(get_ledger)):
     owner = _owner(db, user_id, viewer)
     return envelope(request, {"items": ansh_holdings(db, owner, ledger if verify else None)})
+
+
+@router.get("/{user_id}/history")
+def get_history(user_id: str, request: Request, db: Session = Depends(get_db), viewer: m.User = Depends(current_user)):
+    return envelope(request, history(db, _owner(db, user_id, viewer)))
 
 
 @router.get("/{user_id}/reits")

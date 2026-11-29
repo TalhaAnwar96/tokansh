@@ -39,6 +39,8 @@ class PropertyIn(BaseModel):
     city: str = Field(min_length=2, max_length=80)
     country: str = Field(default="India", min_length=2, max_length=80)
     description: str | None = Field(default=None, max_length=2000)
+    size_description: str | None = Field(default=None, max_length=120)
+    risk_profile: str | None = Field(default=None, max_length=240)
     valuation: Amount
     proposed_supply: int = Field(gt=0, le=10**12)
     issue_price: Amount
@@ -76,7 +78,8 @@ def view(db: Session, prop: m.Property, detail: bool = False) -> dict:
     issuance = db.scalar(sa.select(m.AnshIssuance).filter_by(property_id=prop.id))
     data = {
         "id": prop.id, "name": prop.property_name, "ansh_symbol": symbols.display(prop), "property_type": prop.property_type,
-        "description": prop.description, "address": prop.address, "city": prop.city, "country": prop.country,
+        "description": prop.description, "size_description": prop.size_description,
+        "risk_profile": prop.risk_profile, "address": prop.address, "city": prop.city, "country": prop.country,
         "valuation": from_minor(prop.illustrative_valuation_minor), "currency": prop.valuation_currency,
         "proposed_supply": prop.proposed_supply, "issue_price": from_minor(prop.proposed_issue_price_minor),
         "approved_supply": prop.approved_supply, "approval_status": prop.approval_status.value,
@@ -182,7 +185,8 @@ def create_property(body: PropertyIn, request: Request, db: Session = Depends(ge
                       country=body.country.strip(), illustrative_valuation_minor=valuation,
                       valuation_currency=body.currency, proposed_supply=body.proposed_supply,
                       proposed_issue_price_minor=price, issuer_id=user.id, is_synthetic=True,
-                      friendly_symbol=symbols.allocate(db, body.name.strip()))
+                      friendly_symbol=symbols.allocate(db, body.name.strip()),
+                      size_description=body.size_description, risk_profile=body.risk_profile)
     db.add(prop)
     db.flush()
     db.add(m.PropertyValuation(property_id=prop.id, purpose=ValuationPurpose.ILLUSTRATIVE_MARKET,

@@ -54,6 +54,8 @@ Real-estate asset (DOMAIN_MODEL 2.2). Onboarding and approval are application st
 | `approved_supply` | bigint | yes |  |  |
 | `approved_property_ref` | varchar(64) | yes |  |  |
 | `friendly_symbol` | varchar(32) | yes |  |  |
+| `size_description` | varchar(120) | yes |  |  |
+| `risk_profile` | varchar(240) | yes |  |  |
 | `drunix_registration_transaction_id` | varchar(128) | yes |  |  |
 | `ledger_registered_at` | timestamp (UTC) | yes |  |  |
 | `is_synthetic` | boolean | no | `true` |  |

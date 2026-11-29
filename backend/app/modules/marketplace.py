@@ -63,6 +63,7 @@ def listing_view(db: Session, lst: m.MarketplaceListing) -> dict:
     return {"id": lst.id, "issuance_id": lst.issuance_id, "ansh_asset_id": iss.ansh_asset_id,
             "ansh_symbol": symbols.display(prop),
             "property": {"id": prop.id, "name": prop.property_name, "city": prop.city, "property_type": prop.property_type,
+                         "size_description": prop.size_description, "risk_profile": prop.risk_profile,
                          "valuation": from_minor(prop.illustrative_valuation_minor), "is_synthetic": prop.is_synthetic},
             "seller": user_brief(db.get(m.User, lst.seller_id)), "quantity": lst.quantity,
             "remaining_quantity": lst.remaining_quantity, "unit_price": from_minor(lst.unit_price_minor),

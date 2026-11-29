@@ -13,6 +13,7 @@ import {DataRow, Field} from '../components/ui/form';
 import {Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts';
 import {PropertyThumb} from './RealEstate';
 import type {Holding} from '../api/contracts';
+import {InvestorDashboard} from '../components/InvestorDashboard';
 
 // Validated on the premium dark surface #111925 (lightness band, chroma, CVD and contrast all pass).
 const AVAILABLE = '#4A8FE0', PLEDGED = '#BF9530', SURFACE = '#111925', GRID = '#2B3647', INK = '#D7DCE4', MUTED = '#A5AFBD';
@@ -30,7 +31,7 @@ function AllocationChart({rows}: {rows: Holding[]}) {
         <Tooltip cursor={{fill: 'rgba(148,163,184,.10)'}} contentStyle={{background: '#192331', border: '1px solid #2B3647', borderRadius: 8, color: INK}}
           labelStyle={{color: INK, fontWeight: 600}} itemStyle={{color: INK}} formatter={(v, k) => [integer(Number(v)) + ' ANSH', String(k) === 'available' ? 'Available' : 'Pledged'] as [string, string]}
           labelFormatter={label => chartData.find(d => d.name === label)?.property ?? String(label)}/>
-        <Legend iconType="square" wrapperStyle={{fontSize: 12, color: INK}} formatter={v => v === 'available' ? 'Available (transferable)' : 'Pledged (transfer-restricted)'}/>
+        <Legend iconType="square" wrapperStyle={{fontSize: 12, color: INK}} formatter={v => <span style={{color: INK}}>{v === 'available' ? 'Available (transferable)' : 'Pledged (transfer-restricted)'}</span>}/>
         <Bar dataKey="available" stackId="u" fill={AVAILABLE} stroke={SURFACE} strokeWidth={2}/>
         <Bar dataKey="pledged" stackId="u" fill={PLEDGED} stroke={SURFACE} strokeWidth={2} radius={[0, 4, 4, 0]}/>
       </BarChart>
@@ -61,6 +62,7 @@ export function Overview() {
         : <Metric label="ANSH pledged" value={d ? integer(d.ansh.pledged) : '…'} description="Transfer-restricted on DRUNIX"/>}
       <Metric label="Ledger operations" value={d ? `${d.ledger.committed} committed` : '…'} description={d ? `${d.ledger.failed} failed · ${d.ledger.unresolved} awaiting reconciliation` : ''}/>
     </div>}
+    {role === 'INVESTOR' && <InvestorDashboard pf={portfolio.data}/>}
     <div className="mt-5 grid gap-5 xl:grid-cols-2">
       <Card title="Business summary" description="Counts from the application database">
         {!d ? <Loading/> : <div className="grid gap-4 sm:grid-cols-2">
@@ -73,7 +75,7 @@ export function Overview() {
         {events.isLoading ? <Loading/> : !events.data?.items.length ? <EmptyState title="No events yet" description="Onboard a property to begin."/> :
           <div className="divide-y divide-slate-100">{events.data.items.map(e => <div key={e.id} className="flex items-start gap-3 py-3">
             <div className="mt-1 rounded-lg bg-slate-100 p-2 text-[#1769AA]"><FileClock size={16}/></div>
-            <div className="flex-1"><p className="text-xs font-semibold text-slate-700">{e.description}</p>
+            <div className="flex-1"><p className="text-xs font-semibold text-[#102B4E]">{e.description}</p>
               <p className="mt-1 text-[11px] text-slate-500">{e.event_type} · {when(e.occurred_at)}{e.ledger_transaction_id ? ' · tx ' + shortRef(e.ledger_transaction_id) : ''}</p></div>
             <Source value={e.source} simulated={e.simulated}/></div>)}</div>}
       </Card>

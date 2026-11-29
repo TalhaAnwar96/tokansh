@@ -129,8 +129,11 @@ def seed(session: Session, with_property: bool = False, with_showcase: bool = Fa
         session.flush()
         for symbol, name, city, ptype, size, value_inr, desc, risk in SHOWCASE:
             pid, valuation = sid(f"property:showcase:{symbol}"), value_inr * INR
+            existing = session.get(m.Property, pid)
+            if existing is not None and existing.size_description is None:  # rows seeded before 0007
+                existing.size_description, existing.risk_profile, existing.description = size, risk, desc
             if not _add(session, m.Property, pid, property_name=name, property_type=ptype,
-                        description=f"{desc} Size: {size}. Risk: {risk} Synthetic showcase property.",
+                        description=desc, size_description=size, risk_profile=risk,
                         address=f"Demo address, {city}", city=city.split(", ")[-1], country="India",
                         illustrative_valuation_minor=valuation, proposed_supply=valuation // SHOWCASE_PRICE,
                         proposed_issue_price_minor=SHOWCASE_PRICE, issuer_id=sid("user:meera"),
