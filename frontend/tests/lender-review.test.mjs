@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {financeQuote,parseLoan} from '../src/api/financing.ts';
 import {filterReviewApplications,operationalReviewCounts,resolveSelectedApplicationId,retainSelectedApplicationId,reviewAction,reviewCategory} from '../src/api/lenderReview.ts';
+import {loanActions} from '../src/app/workspace.ts';
 
 function loan(state,id,updated_at){
  return parseLoan({type:'SIMULATED_FINANCING',id,borrower_id:'00000000-0000-4000-8000-000000000003',borrower_name:'Aarav',lender_name:'Axim Bank',property_id:'f6169750-4676-4e99-887f-2bc5471bd518',asset_class:'ANSH',quantity:1,unit_value_minor:'1000000',ltv_percent:60,annual_rate_bps:1000,term_months:12,...financeQuote(1,'1000000',60,1000,12),state,reservation_active:['APPROVED','DISBURSED','REPAID'].includes(state),simulated:true,on_chain_lock:false,outstanding_principal_minor:state==='DISBURSED'?'600000':'0',amount_due_minor:state==='DISBURSED'?'660000':'0',created_at:updated_at,updated_at,assessment:null,timeline:[{state,timestamp:updated_at,actor_role:'LENDER',simulated:true}]});
@@ -23,4 +24,14 @@ test('lender drawer selection is explicit and dismissal survives a data refresh'
  const dismissed=null;
  assert.equal(retainSelectedApplicationId(dismissed,[...loans]),null);
  assert.equal(retainSelectedApplicationId(selected,[loans[0]]),null);
+});
+
+test('lender drawer actions follow the authorized lifecycle and do not expose historical mutations',()=>{
+ assert.deepEqual(loanActions('LENDER','APPLIED'),['assess','reject']);
+ assert.deepEqual(loanActions('LENDER','ASSESSED'),['approve','reject']);
+ assert.deepEqual(loanActions('LENDER','APPROVED'),['disburse']);
+ assert.deepEqual(loanActions('LENDER','DISBURSED'),[]);
+ assert.deepEqual(loanActions('LENDER','REPAID'),[]);
+ assert.deepEqual(loanActions('LENDER','RELEASED'),[]);
+ assert.deepEqual(loanActions('LENDER','REJECTED'),[]);
 });
