@@ -125,8 +125,11 @@ test('connected marketplace disables purchase when authoritative wallet data is 
 const {ReservationNotice,LoanDetails}=await import('../src/pages/Financing.tsx');
 test('financing notice explicitly separates reservation and transferable ownership',()=>{
  const html=renderToStaticMarkup(h(ReservationNotice));
- assert.match(html,/no blockchain lock or legal pledge/);assert.match(html,/unavailable for new transfers/);
- assert.match(html,/never your displayed transferable balance/);
+ assert.match(html,/remain owned/);
+ assert.match(html,/unavailable for new transfers, offerings or financing applications/);
+ assert.match(html,/until the associated lender releases them after full repayment/);
+ assert.match(html,/application-level simulated reservation/);
+ assert.match(html,/no blockchain lock or legal pledge/);
 });
 test('financing detail shows simulated loan amounts, dated lifecycle and the correct repayment/release action',()=>{
  const base={id:'70000000-0000-4000-8000-000000000001',quantity:1,state:'DISBURSED',ltv_percent:60,
