@@ -441,3 +441,46 @@ This register must be read together with:
 
 When documents appear to conflict, stop and report the conflict rather than
 silently choosing an interpretation.
+
+### M5 local-MVP scope clarification — simulation reservations, not pledges
+
+For the expressly scoped M5 hackathon financing experience, reservations,
+lender decisions, disbursement and repayment are **off-chain simulations** stored
+in the application database. They do not implement ADR-013's enforceable on-chain
+pledge/release controls. Reserved units remain transferable on DRUNIX; actual
+ownership and M4 transferable balances stay unchanged. REIT units are excluded.
+Fresh ledger balances cap approval, and serialized application-state checks prevent
+overlapping simulation reservations, but cannot prevent subsequent ledger transfers.
+UI/API labels must explicitly disclose this boundary. Actual on-chain restrictions
+remain unimplemented and must not be claimed from this milestone. This limited
+scope does not approve real lending, legal collateral enforceability or production
+identity/credit controls.
+
+### M6 demo scope — REIT representations and current-balance income illustrations
+
+M6 uses curated simulated REIT positions and research assumptions, not ledger-issued
+REITs or a market-data feed. Underlying exchange-hour trading constraints are not
+removed by representing units in this UI. REITs remain separate from ANSH financing.
+
+ANSH income in this milestone is an **illustrative current-balance snapshot**, not
+ADR-014's verified historical/record-date distribution workflow. Real historical
+entitlement and settlement remain unavailable. An explicit simulated completion is
+stored only in browser-local demo history and never credits cash or token holdings.
+This frontend-only exception does not replace the application-database/audit and
+historical ownership requirements for any future actual distribution workflow.
+
+### feature/db_schema backend — scope relative to the M5/M6 notes above
+
+The M5 and M6 notes above describe the earlier backend on `main`. The `feature/db_schema`
+backend (merged from `main` on 29 November 2026) differs:
+
+- **Pledges** are application records tied to ledger operations of type `ANSH_PLEDGE` /
+  `ANSH_RELEASE`. Available ANSH = owned − pledged is enforced by the backend for every
+  transfer and listing. On-chain enforcement (ADR-013) still needs `PledgeANSH` and
+  `ReleasePledge` in the chaincode; until then pledge submission fails safely with
+  `LEDGER_FUNCTION_UNAVAILABLE` and nothing is reported as pledged.
+- **Distributions** follow ADR-014: entitlements are computed from committed ledger
+  operations up to the record date, stored in the application database and audited.
+  Payouts remain simulated.
+- **Collateral value** comes from the backend's simulated valuation, and LTV is capped by
+  `MAX_LTV_BPS`; the client cannot supply its own unit value.
