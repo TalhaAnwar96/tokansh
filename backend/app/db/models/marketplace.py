@@ -72,7 +72,7 @@ class PaymentRecord(Base):
         currency_check(),
         sa.UniqueConstraint("payment_reference"),
         sa.CheckConstraint("amount_minor > 0", name="amount_positive"),
-        sa.CheckConstraint("simulation_flag = 1", name="mvp_payments_are_simulated"),
+        sa.CheckConstraint("simulation_flag", name="mvp_payments_are_simulated"),
         sa.CheckConstraint("payment_kind <> 'REFUND' OR refund_of_payment_id IS NOT NULL", name="refund_needs_original"),
     )
 

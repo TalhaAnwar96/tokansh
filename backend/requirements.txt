@@ -4,6 +4,8 @@ alembic>=1.13
 # HTTP API
 fastapi>=0.115,<1
 uvicorn>=0.30
+# PostgreSQL driver for hosted deployments (DATABASE_URL=postgresql://...); SQLite needs none
+psycopg[binary]>=3.2,<4
 # HTTP client for the Go DRUNIX gateway adapter; also used by FastAPI's TestClient
 httpx>=0.27,<1
 # Tests

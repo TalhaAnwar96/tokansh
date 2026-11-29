@@ -35,7 +35,7 @@ def upgrade() -> None:
         sa.UniqueConstraint("user_id", name="uq_demo_cash_accounts_user_id"),
         sa.CheckConstraint("length(currency) = 3 AND currency = upper(currency)", name="currency_iso"),
         sa.CheckConstraint("balance_minor >= 0", name="balance_non_negative"),
-        sa.CheckConstraint("simulation_flag = 1", name="cash_is_simulated"),
+        sa.CheckConstraint("simulation_flag", name="cash_is_simulated"),
     )
     op.create_table(
         "demo_cash_entries",
@@ -54,7 +54,7 @@ def upgrade() -> None:
         sa.CheckConstraint("length(currency) = 3 AND currency = upper(currency)", name="currency_iso"),
         sa.CheckConstraint("amount_minor > 0", name="amount_positive"),
         sa.CheckConstraint("balance_after_minor >= 0", name="balance_after_non_negative"),
-        sa.CheckConstraint("simulation_flag = 1", name="entry_is_simulated"),
+        sa.CheckConstraint("simulation_flag", name="entry_is_simulated"),
         sa.CheckConstraint("kind NOT IN ('DISBURSEMENT','REPAYMENT') OR loan_id IS NOT NULL",
                            name="loan_entries_need_loan"),
     )

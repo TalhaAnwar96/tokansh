@@ -16,8 +16,8 @@ class AssetEvent(Base):
         sa.CheckConstraint("event_source = 'DRUNIX_LEDGER' OR ledger_transaction_id IS NULL",
                            name="tx_only_for_ledger_source"),
         sa.CheckConstraint("event_source NOT IN ('PAYMENT_SIMULATOR','LENDER_SIMULATOR','EXTERNAL_SIMULATOR') "
-                           "OR is_simulated = 1", name="simulator_events_are_flagged"),
-        sa.CheckConstraint("event_source <> 'DRUNIX_LEDGER' OR is_simulated = 0", name="ledger_events_not_simulated"),
+                           "OR is_simulated", name="simulator_events_are_flagged"),
+        sa.CheckConstraint("event_source <> 'DRUNIX_LEDGER' OR NOT is_simulated", name="ledger_events_not_simulated"),
         sa.UniqueConstraint("ledger_transaction_id", "event_type"),
         sa.Index("ix_asset_events_timeline", "property_id", "occurred_at"),
     )

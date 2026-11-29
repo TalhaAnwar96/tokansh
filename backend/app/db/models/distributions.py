@@ -88,7 +88,7 @@ class DistributionEntitlement(Base):
         sa.CheckConstraint("eligible_quantity > 0", name="eligible_positive"),
         sa.CheckConstraint("total_eligible_quantity >= eligible_quantity", name="eligible_within_total"),
         sa.CheckConstraint("entitlement_amount_minor >= 0", name="amount_non_negative"),
-        sa.CheckConstraint("simulation_flag = 1", name="mvp_payouts_are_simulated"),
+        sa.CheckConstraint("simulation_flag", name="mvp_payouts_are_simulated"),
         sa.CheckConstraint("entitlement_status <> 'PAID' OR (payment_reference IS NOT NULL AND paid_at IS NOT NULL)",
                            name="paid_needs_reference"),
     )

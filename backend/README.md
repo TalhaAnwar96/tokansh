@@ -212,4 +212,13 @@ These tests use SQLite only and do not touch DRUNIX. They are not DRUNIX integra
 
 ## Moving to PostgreSQL later
 
-Set `DATABASE_URL` to a PostgreSQL URL, add a driver such as `psycopg`, and run `alembic upgrade head`. The schema uses portable types and SQL, but this has not been run yet; test it before relying on it.
+Set `DATABASE_URL` to a PostgreSQL URL (`postgres://` and `postgresql://` are both accepted; the
+`psycopg` driver is in `requirements.txt`) and run `alembic upgrade head`. Verified on PostgreSQL 16:
+all migrations upgrade, downgrade and re-apply, and the full test suite passes against it:
+
+```bash
+TEST_DATABASE_URL=postgresql://user:pw@127.0.0.1:5432/tokansh_test pytest   # uses (and wipes) that database
+```
+
+Use PostgreSQL wherever the disk is not persistent (Render free). Neon's free tier does not expire;
+Render's free Postgres is deleted after 30 days. On a VM with a persistent disk (GCP), SQLite is fine.

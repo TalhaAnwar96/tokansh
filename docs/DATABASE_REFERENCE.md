@@ -310,7 +310,7 @@ Rules enforced by the database:
 
 - `ck_payment_records_amount_positive`: `amount_minor > 0`
 - `ck_payment_records_currency_iso`: `length(currency) = 3 AND currency = upper(currency)`
-- `ck_payment_records_mvp_payments_are_simulated`: `simulation_flag = 1`
+- `ck_payment_records_mvp_payments_are_simulated`: `simulation_flag`
 - `ck_payment_records_refund_needs_original`: `payment_kind <> 'REFUND' OR refund_of_payment_id IS NOT NULL`
 
 Indexes: `ix_payment_records_order_id` (order_id); `ix_payment_records_refund_of_payment_id` (refund_of_payment_id).
@@ -515,7 +515,7 @@ Rules enforced by the database:
 - `ck_loans_interest_quote_non_negative`: `interest_quote_minor >= 0`
 - `ck_loans_ltv_non_negative`: `ltv_bps >= 0`
 - `ck_loans_max_ltv_in_range`: `max_ltv_bps > 0 AND max_ltv_bps <= 10000`
-- `ck_loans_mvp_loans_are_simulated`: `simulation_flag = 1`
+- `ck_loans_mvp_loans_are_simulated`: `simulation_flag`
 - `ck_loans_outstanding_in_range`: `outstanding_minor >= 0 AND outstanding_minor <= principal_minor`
 - `ck_loans_principal_positive`: `principal_minor > 0`
 - `ck_loans_repaid_means_zero`: `loan_status <> 'REPAID' OR outstanding_minor = 0`
@@ -541,7 +541,7 @@ Outcome of the simulated lender assessment, kept with its inputs for audit.
 
 Rules enforced by the database:
 
-- `ck_credit_assessments_mvp_assessments_are_simulated`: `simulation_flag = 1`
+- `ck_credit_assessments_mvp_assessments_are_simulated`: `simulation_flag`
 
 Indexes: `ix_credit_assessments_loan_id` (loan_id).
 
@@ -569,7 +569,7 @@ Rules enforced by the database:
 
 - `ck_loan_repayments_amount_positive`: `amount_minor > 0`
 - `ck_loan_repayments_currency_iso`: `length(currency) = 3 AND currency = upper(currency)`
-- `ck_loan_repayments_mvp_repayments_are_simulated`: `simulation_flag = 1`
+- `ck_loan_repayments_mvp_repayments_are_simulated`: `simulation_flag`
 - `ck_loan_repayments_outstanding_after_non_negative`: `outstanding_after_minor IS NULL OR outstanding_after_minor >= 0`
 
 Indexes: `ix_loan_repayments_loan_id` (loan_id).
@@ -595,7 +595,7 @@ Unique: (`user_id`).
 Rules enforced by the database:
 
 - `ck_demo_cash_accounts_balance_non_negative`: `balance_minor >= 0`
-- `ck_demo_cash_accounts_cash_is_simulated`: `simulation_flag = 1`
+- `ck_demo_cash_accounts_cash_is_simulated`: `simulation_flag`
 - `ck_demo_cash_accounts_currency_iso`: `length(currency) = 3 AND currency = upper(currency)`
 
 #### `demo_cash_entries`
@@ -623,7 +623,7 @@ Rules enforced by the database:
 - `ck_demo_cash_entries_amount_positive`: `amount_minor > 0`
 - `ck_demo_cash_entries_balance_after_non_negative`: `balance_after_minor >= 0`
 - `ck_demo_cash_entries_currency_iso`: `length(currency) = 3 AND currency = upper(currency)`
-- `ck_demo_cash_entries_entry_is_simulated`: `simulation_flag = 1`
+- `ck_demo_cash_entries_entry_is_simulated`: `simulation_flag`
 - `ck_demo_cash_entries_loan_entries_need_loan`: `kind NOT IN ('DISBURSEMENT','REPAYMENT') OR loan_id IS NOT NULL`
 
 Indexes: `ix_demo_cash_entries_account_time` (account_id, created_at); `ix_demo_cash_entries_loan_id` (loan_id).
@@ -743,7 +743,7 @@ Rules enforced by the database:
 - `ck_distribution_entitlements_currency_iso`: `length(currency) = 3 AND currency = upper(currency)`
 - `ck_distribution_entitlements_eligible_positive`: `eligible_quantity > 0`
 - `ck_distribution_entitlements_eligible_within_total`: `total_eligible_quantity >= eligible_quantity`
-- `ck_distribution_entitlements_mvp_payouts_are_simulated`: `simulation_flag = 1`
+- `ck_distribution_entitlements_mvp_payouts_are_simulated`: `simulation_flag`
 - `ck_distribution_entitlements_paid_needs_reference`: `entitlement_status <> 'PAID' OR (payment_reference IS NOT NULL AND paid_at IS NOT NULL)`
 
 Indexes: `ix_distribution_entitlements_distribution_id` (distribution_id); `ix_distribution_entitlements_investor_id` (investor_id); `ix_distribution_entitlements_snapshot_id` (snapshot_id).
@@ -806,9 +806,9 @@ Unique: (`ledger_transaction_id, event_type`).
 Rules enforced by the database:
 
 - `ck_asset_events_has_subject`: `property_id IS NOT NULL OR issuance_id IS NOT NULL`
-- `ck_asset_events_ledger_events_not_simulated`: `event_source <> 'DRUNIX_LEDGER' OR is_simulated = 0`
+- `ck_asset_events_ledger_events_not_simulated`: `event_source <> 'DRUNIX_LEDGER' OR NOT is_simulated`
 - `ck_asset_events_ledger_source_needs_tx`: `event_source <> 'DRUNIX_LEDGER' OR ledger_transaction_id IS NOT NULL`
-- `ck_asset_events_simulator_events_are_flagged`: `event_source NOT IN ('PAYMENT_SIMULATOR','LENDER_SIMULATOR','EXTERNAL_SIMULATOR') OR is_simulated = 1`
+- `ck_asset_events_simulator_events_are_flagged`: `event_source NOT IN ('PAYMENT_SIMULATOR','LENDER_SIMULATOR','EXTERNAL_SIMULATOR') OR is_simulated`
 - `ck_asset_events_tx_only_for_ledger_source`: `event_source = 'DRUNIX_LEDGER' OR ledger_transaction_id IS NULL`
 
 Indexes: `ix_asset_events_event_source` (event_source); `ix_asset_events_issuance_id` (issuance_id); `ix_asset_events_timeline` (property_id, occurred_at).

@@ -8,12 +8,24 @@ from sqlalchemy.orm import Session, sessionmaker
 DEFAULT_URL = "sqlite:///./data/tokansh.db"
 
 
+def normalize_url(url: str) -> str:
+    """Accept the postgres:// / postgresql:// URLs that hosts (Render, Neon, Cloud SQL) hand out
+    and use the psycopg 3 driver. SQLite URLs are returned unchanged."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 def database_url() -> str:
-    return os.environ.get("DATABASE_URL", DEFAULT_URL)
+    return normalize_url(os.environ.get("DATABASE_URL", DEFAULT_URL))
 
 
 def make_engine(url: str | None = None) -> sa.Engine:
-    url = url or database_url()
+    url = normalize_url(url or database_url())
+    if url.startswith("postgresql"):
+        # pre_ping survives the idle disconnects of free hosted databases
+        return sa.create_engine(url, future=True, pool_pre_ping=True, pool_size=5, max_overflow=5)
     engine = sa.create_engine(url, future=True)
     if engine.dialect.name == "sqlite":
         @event.listens_for(engine, "connect")

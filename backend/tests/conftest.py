@@ -3,6 +3,7 @@ import sys
 from datetime import datetime, timezone
 
 import pytest
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -16,9 +17,25 @@ SUPPLY = 100_000
 UNIT = 10_000 * 100  # INR 10,000 in paise
 
 
+# Set TEST_DATABASE_URL (e.g. postgresql://user:pw@127.0.0.1:5432/tokansh_test) to run the whole suite
+# against PostgreSQL. Each test then gets an empty public schema. Default: a temporary SQLite file.
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
+
+
+def fresh_database_url(tmp_path, name: str) -> str:
+    if not TEST_DATABASE_URL:
+        return f"sqlite:///{tmp_path / name}"
+    eng = make_engine(TEST_DATABASE_URL)
+    with eng.begin() as c:
+        c.execute(sa.text("DROP SCHEMA public CASCADE"))
+        c.execute(sa.text("CREATE SCHEMA public"))
+    eng.dispose()
+    return TEST_DATABASE_URL
+
+
 @pytest.fixture()
 def engine(tmp_path):
-    eng = make_engine(f"sqlite:///{tmp_path / 'test.db'}")
+    eng = make_engine(fresh_database_url(tmp_path, "test.db"))
     Base.metadata.create_all(eng)
     yield eng
     eng.dispose()
@@ -73,7 +90,7 @@ def ledger():
 
 @pytest.fixture()
 def api(tmp_path, ledger):
-    url = f"sqlite:///{tmp_path / 'api.db'}"
+    url = fresh_database_url(tmp_path, "api.db")
     eng = make_engine(url)
     Base.metadata.create_all(eng)
     with Session(eng) as s:

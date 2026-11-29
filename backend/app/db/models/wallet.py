@@ -13,7 +13,7 @@ class DemoCashAccount(Base):
         currency_check(),
         sa.UniqueConstraint("user_id"),
         sa.CheckConstraint("balance_minor >= 0", name="balance_non_negative"),
-        sa.CheckConstraint("simulation_flag = 1", name="cash_is_simulated"),
+        sa.CheckConstraint("simulation_flag", name="cash_is_simulated"),
     )
 
     id = uuid_pk()
@@ -35,7 +35,7 @@ class DemoCashEntry(Base):
         sa.UniqueConstraint("reference_key"),
         sa.CheckConstraint("amount_minor > 0", name="amount_positive"),
         sa.CheckConstraint("balance_after_minor >= 0", name="balance_after_non_negative"),
-        sa.CheckConstraint("simulation_flag = 1", name="entry_is_simulated"),
+        sa.CheckConstraint("simulation_flag", name="entry_is_simulated"),
         sa.CheckConstraint("kind NOT IN ('DISBURSEMENT','REPAYMENT') OR loan_id IS NOT NULL", name="loan_entries_need_loan"),
         sa.Index("ix_demo_cash_entries_account_time", "account_id", "created_at"),
     )

@@ -52,7 +52,7 @@ class Loan(Base):
         sa.CheckConstraint("max_ltv_bps > 0 AND max_ltv_bps <= 10000", name="max_ltv_in_range"),
         sa.CheckConstraint("interest_rate_bps >= 0", name="interest_non_negative"),
         sa.CheckConstraint("loan_status <> 'REPAID' OR outstanding_minor = 0", name="repaid_means_zero"),
-        sa.CheckConstraint("simulation_flag = 1", name="mvp_loans_are_simulated"),
+        sa.CheckConstraint("simulation_flag", name="mvp_loans_are_simulated"),
         sa.CheckConstraint("term_months >= 1 AND term_months <= 36", name="term_in_range"),
         sa.CheckConstraint("interest_quote_minor >= 0", name="interest_quote_non_negative"),
         sa.CheckConstraint("interest_outstanding_minor >= 0 AND interest_outstanding_minor <= interest_quote_minor",
@@ -88,7 +88,7 @@ class CreditAssessment(Base):
     """Outcome of the simulated lender assessment, kept with its inputs for audit."""
 
     __tablename__ = "credit_assessments"
-    __table_args__ = (sa.CheckConstraint("simulation_flag = 1", name="mvp_assessments_are_simulated"),)
+    __table_args__ = (sa.CheckConstraint("simulation_flag", name="mvp_assessments_are_simulated"),)
 
     id = uuid_pk()
     loan_id = fk("loans.id")
@@ -112,7 +112,7 @@ class LoanRepayment(Base):
         sa.CheckConstraint("amount_minor > 0", name="amount_positive"),
         sa.CheckConstraint("outstanding_after_minor IS NULL OR outstanding_after_minor >= 0",
                            name="outstanding_after_non_negative"),
-        sa.CheckConstraint("simulation_flag = 1", name="mvp_repayments_are_simulated"),
+        sa.CheckConstraint("simulation_flag", name="mvp_repayments_are_simulated"),
     )
 
     id = uuid_pk()

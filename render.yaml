@@ -1,6 +1,7 @@
 # Render Blueprint for the TokANSH API (free plan, for testing).
-# Free instances sleep after ~15 minutes idle and their disk is not persistent:
-# the SQLite demo database is recreated (empty + demo users) after each restart.
+# Free instances sleep after ~15 minutes idle and their disk is not persistent.
+# To keep data across restarts set DATABASE_URL to a PostgreSQL database (e.g. a free Neon
+# project); without it the SQLite demo database is recreated (empty + demo users) on each restart.
 # DRUNIX_GATEWAY_URL is not set, so ledger operations fail safely with LEDGER_UNAVAILABLE.
 services:
   - type: web
@@ -22,3 +23,5 @@ services:
         value: https://.*\.vercel\.app
       - key: MAX_LTV_BPS
         value: "6000"
+      - key: DATABASE_URL
+        sync: false            # postgresql://... from Neon or Render Postgres; keeps data across restarts
