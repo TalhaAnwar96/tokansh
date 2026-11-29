@@ -81,7 +81,7 @@ class SaleOffering(Base):
         CheckConstraint("price_minor > 0", name="ck_sale_offering_price_positive"),
         CheckConstraint("currency = 'INR'", name="ck_sale_offering_currency"),
         CheckConstraint("status IN ('ACTIVE','SOLD_OUT','CLOSED')", name="ck_sale_offering_status"),
-        Index("uq_sale_offerings_active_property", "property_id", unique=True,
+        Index("uq_sale_offerings_active_seller_property", "issuer_id", "property_id", unique=True,
               sqlite_where=text("status = 'ACTIVE'")),
     )
 

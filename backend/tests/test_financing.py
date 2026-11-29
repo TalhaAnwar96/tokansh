@@ -40,7 +40,7 @@ def auth(client, username):
 
 
 def action(client,loan,kind,headers=None, lender_id='axim-bank'):
-    headers = headers or auth(client, 'Aarav' if kind in {'repay', 'release'} else lender_id)
+    headers = headers or auth(client, 'Aarav' if kind == 'repay' else lender_id)
     response=client.post(f"/api/v1/financing/applications/{loan['id']}/{kind}",headers=headers,json={},params={'lender_id':lender_id})
     assert response.status_code==200,response.text
     return response.json()['data']
@@ -101,7 +101,7 @@ def test_holdings_rechecked_at_approval_and_unavailable_reads_fail_closed(client
 def test_repayment_ordering_and_transferable_reservation_shortfall(client,balances):
     loan=apply(client);loan=action(client,loan,'assess');loan=action(client,loan,'approve')
     response=client.post(f"/api/v1/financing/applications/{loan['id']}/release",headers=auth(client,'Aarav'))
-    assert response.status_code==409 and eligible(client)['reserved_simulated']==1
+    assert response.status_code==403 and eligible(client)['reserved_simulated']==1
     balances.owned=0  # Existing DRUNIX transfer controls do not enforce our reservation.
     observation=eligible(client)
     assert observation['reservation_shortfall'] and observation['eligible_simulated']==0
@@ -114,6 +114,26 @@ def test_repayment_ordering_and_transferable_reservation_shortfall(client,balanc
     client.post('/api/v1/demo-wallet/fund',json={'amount_minor':'60000'},headers={**auth(client,'Aarav'),'Idempotency-Key':'interest'})
     loan=action(client,loan,'repay')
     assert action(client,loan,'repay')==loan and eligible(client)['reserved_simulated']==1
+    loan=action(client,loan,'release')
+    assert loan['state']=='RELEASED' and eligible(client)['reserved_simulated']==0
+
+
+def test_release_requires_full_repayment_and_is_lender_scoped(client, balances):
+    loan=apply(client, key='release-guards')
+    loan=action(client, loan, 'assess')
+    loan=action(client, loan, 'approve')
+    premature=client.post(f"/api/v1/financing/applications/{loan['id']}/release",
+                          headers=auth(client, 'axim-bank'))
+    assert premature.status_code==409 and premature.json()['error']['code']=='INVALID_FINANCING_STATE'
+    loan=action(client, loan, 'disburse')
+    client.post('/api/v1/demo-wallet/fund',json={'amount_minor':'60000'},headers={**auth(client,'Aarav'),'Idempotency-Key':'release-interest'})
+    loan=action(client, loan, 'repay')
+    wrong=client.post(f"/api/v1/financing/applications/{loan['id']}/release",
+                      headers=auth(client, 'real-finance'), params={'lender_id':'real-finance'})
+    assert wrong.status_code==403 and wrong.json()['error']['code']=='WRONG_LENDER'
+    released=action(client, loan, 'release')
+    assert released['state']=='RELEASED'
+    assert action(client, released, 'release')==released
 
 
 def test_reits_invalid_quantities_and_conflicting_keys_are_rejected(client,balances):

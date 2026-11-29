@@ -125,7 +125,7 @@ test('connected marketplace disables purchase when authoritative wallet data is 
 const {ReservationNotice,LoanDetails}=await import('../src/pages/Financing.tsx');
 test('financing notice explicitly separates reservation and transferable ownership',()=>{
  const html=renderToStaticMarkup(h(ReservationNotice));
- assert.match(html,/no blockchain lock or legal pledge/);assert.match(html,/remain transferable on DRUNIX/);
+ assert.match(html,/no blockchain lock or legal pledge/);assert.match(html,/unavailable for new transfers/);
  assert.match(html,/never your displayed transferable balance/);
 });
 test('financing detail shows simulated loan amounts, dated lifecycle and the correct repayment/release action',()=>{
@@ -137,7 +137,7 @@ test('financing detail shows simulated loan amounts, dated lifecycle and the cor
  assert.match(html,/APPLICATION RECORD/);assert.match(html,/₹6,600.00/);assert.match(html,/Record full repayment/);assert.match(html,/dateTime="2026-11-20T10:00:00Z"/i);
  assert.doesNotMatch(html,/Release application reservation/);
  const repaid=renderToStaticMarkup(h(LoanDetails,{loan:{...base,state:'REPAID',outstanding_principal_minor:'0',amount_due_minor:'0'},onAction:()=>{}}));
- assert.match(repaid,/Release application reservation/);assert.doesNotMatch(repaid,/Record full repayment/);
+ assert.doesNotMatch(repaid,/Release application reservation/);assert.doesNotMatch(repaid,/Record full repayment/);
 });
 
 const {ReitHoldingsCard}=await import('../src/components/ReitHoldings.tsx');

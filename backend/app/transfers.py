@@ -174,7 +174,7 @@ class TransferService:
                     raise ApplicationError(409, 'IDEMPOTENCY_CONFLICT', 'Conflicting operation identifier.') from None
                 return self.read(existing.id, actor.user_id)
         try:
-            if command.kind == 'ACQUISITION':
+            if command.kind == 'ACQUISITION' and purchase_offering_id is None:
                 prop = self.gateway.call('GET', 'properties/'+command.asset_id, correlation_id)
                 if prop.get('property_id') != command.asset_id or prop.get('issuer_id') != command.from_user_id:
                     raise ApplicationError(409, 'INVALID_SELLER', 'Acquisition must use the registered issuer inventory.')

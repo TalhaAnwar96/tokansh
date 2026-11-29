@@ -66,7 +66,7 @@ def test_duplicate_disbursement_and_atomic_repayment(client,application,balances
         assert sorted(e.kind for e in entries)==['DEMO_FUNDS','DISBURSEMENT','REPAYMENT']
         assert session.get(ApplicationOperation,loan['id']).status=='FIN_REPAID'
     assert eligible(client)['reserved_simulated']==1
-    action(client,loan,'release')
+    action(client,loan,'release',auth(client,'axim-bank'))
     assert eligible(client)['reserved_simulated']==0
 
 
@@ -103,10 +103,13 @@ def test_legacy_loans_not_credited_or_reassigned(client,application,balances):
     assert client.post(f"/api/v1/financing/applications/{loan['id']}/disburse",headers=auth(client,'axim-bank')).status_code==403
     assert balance(client)=='0' and eligible(client)['reserved_simulated']==1
     assert cash(client,'fund',660000,'legacy-repayment').status_code==200
-    action(client,loan,'repay');action(client,loan,'release')
+    action(client,loan,'repay')
+    release=client.post(f"/api/v1/financing/applications/{loan['id']}/release",
+                        headers=auth(client,'axim-bank'), params={'lender_id':'axim-bank'})
+    assert release.status_code==403 and release.json()['error']['code']=='WRONG_LENDER'
     assert balance(client)=='0'
     restarted=FinancingService(application.state.database,balances)
-    assert restarted.list(DEMO_ACTORS['INVESTOR'])[0]['state']=='RELEASED'
+    assert restarted.list(DEMO_ACTORS['INVESTOR'])[0]['state']=='REPAID'
 
 
 def test_repayment_rolls_back_cash_entry_if_loan_update_fails(client,application,balances):

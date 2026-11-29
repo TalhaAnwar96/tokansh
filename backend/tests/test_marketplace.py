@@ -118,8 +118,12 @@ def test_offering_authorization_and_inventory(client, application, seeded_proper
     assert response.status_code == 201, response.text
     offering = response.json()["data"]
     assert offering["price_minor"] == "100000" and offering["available_quantity"] == 5
-    assert client.post("/api/v1/marketplace/offerings", headers=auth(client, "Meera", "wrong-owner"),
-                       json={"property_id": PID, "quantity": 1}).status_code == 403
+    marketplace_bridge.balances[BUYER] = 10
+    secondary = client.post("/api/v1/marketplace/offerings", headers=auth(client, "Meera", "secondary-owner"),
+                            json={"property_id": PID, "quantity": 1, "price_minor": "90000"})
+    assert secondary.status_code == 201, secondary.text
+    assert secondary.json()["data"]["seller_id"] == BUYER
+    assert secondary.json()["data"]["sale_type"] == "SECONDARY"
     assert client.post("/api/v1/marketplace/offerings", headers=auth(client, "axim-bank", "lender"),
                        json={"property_id": PID, "quantity": 1}).status_code == 403
     with application.state.database.sessions() as session:
@@ -155,6 +159,38 @@ def test_successful_purchase_settles_cash_and_inventory(client, application, see
         PID, ISSUER, BUYER, 2,
     }
     assert command["operation_id"] == purchase["operation_id"]
+
+
+def test_secondary_sellers_can_list_and_settle_from_actual_inventory(client, application, seeded_property, marketplace_bridge):
+    issuer = auth(client, "Aarav", "primary-offering")
+    primary = client.post("/api/v1/marketplace/offerings", headers=issuer,
+                          json={"property_id": PID, "quantity": 5})
+    assert primary.status_code == 201, primary.text
+
+    marketplace_bridge.balances[BUYER] = 10
+    secondary = client.post("/api/v1/marketplace/offerings", headers=auth(client, "Meera", "secondary-offering"),
+                            json={"property_id": PID, "quantity": 3, "price_minor": "90000"})
+    assert secondary.status_code == 201, secondary.text
+    secondary_data = secondary.json()["data"]
+    assert secondary_data["seller_id"] == BUYER and secondary_data["sale_type"] == "SECONDARY"
+
+    buyer = auth(client, "Rohan", "secondary-purchase")
+    assert client.post("/api/v1/demo-wallet/fund", headers={**buyer, "Idempotency-Key": "secondary-fund"},
+                       json={"amount_minor": "180000"}).status_code == 200
+    purchased = client.post("/api/v1/marketplace/purchases", headers=buyer,
+                            json={"offering_id": secondary_data["id"], "quantity": 2})
+    assert purchased.status_code == 200, purchased.text
+    purchase = purchased.json()["data"]
+    assert purchase["state"] == "SETTLED" and purchase["seller_id"] == BUYER
+    assert purchase["total_amount_minor"] == "180000"
+
+    command = marketplace_bridge.prepare_commands[-1]
+    assert command["from_holder_id"] == BUYER and command["to_holder_id"] == "00000000-0000-4000-8000-000000000007"
+    assert command["quantity"] == 2
+    seller_wallet = client.get("/api/v1/demo-wallet", headers=auth(client, "Meera", "secondary-wallet")).json()["data"]
+    assert seller_wallet["balance_minor"] == "180000"
+    current = client.get(f"/api/v1/marketplace/offerings/{secondary_data['id']}", headers=buyer).json()["data"]
+    assert current["sold_quantity"] == 2 and current["available_quantity"] == 1
 
 
 def test_purchase_idempotency_and_oversell_protection(client, seeded_property, marketplace_bridge):
@@ -263,9 +299,10 @@ def test_offering_guards_financing_reservations_and_authoritative_price(client, 
     too_large = client.post("/api/v1/marketplace/offerings", headers=issuer,
                             json={"property_id": PID, "quantity": 101})
     assert too_large.status_code == 409 and too_large.json()["error"]["code"] == "INSUFFICIENT_TRANSFERABLE_BALANCE"
-    caller_price = client.post("/api/v1/marketplace/offerings", headers=issuer,
+    marketplace_bridge.balances[BUYER] = 10
+    caller_price = client.post("/api/v1/marketplace/offerings", headers=auth(client, "Meera", "caller-price"),
                                json={"property_id": PID, "quantity": 1, "price_minor": "1"})
-    assert caller_price.status_code == 422
+    assert caller_price.status_code == 201 and caller_price.json()["data"]["price_minor"] == "1"
     first = client.post("/api/v1/marketplace/offerings", headers=issuer,
                         json={"property_id": PID, "quantity": 5})
     assert first.status_code == 201 and first.json()["data"]["price_minor"] == "100000"
@@ -290,6 +327,24 @@ def test_offering_respects_existing_financing_reservation(client, seeded_propert
     response = client.post("/api/v1/marketplace/offerings", headers=auth(client, "Aarav", "finance-offer"),
                            json={"property_id": PID, "quantity": 96})
     assert response.status_code == 409 and response.json()["error"]["code"] == "INSUFFICIENT_TRANSFERABLE_BALANCE"
+
+
+def test_financing_reservation_blocks_direct_transfer(client, seeded_property, marketplace_bridge):
+    finance = client.post("/api/v1/financing/applications",
+                          headers={**auth(client, "Aarav", "transfer-finance"), "Idempotency-Key": "transfer-finance"},
+                          json={"property_id": PID, "asset_class": "ANSH", "quantity": 5,
+                                "unit_value_minor": "1000000", "ltv_percent": 60,
+                                "annual_rate_bps": 1000, "term_months": 12})
+    loan_id = finance.json()["data"]["id"]
+    assert client.post(f"/api/v1/financing/applications/{loan_id}/assess",
+                       headers=auth(client, "axim-bank"), json={}).status_code == 200
+    assert client.post(f"/api/v1/financing/applications/{loan_id}/approve",
+                       headers=auth(client, "axim-bank"), json={}).status_code == 200
+    response = client.post("/api/v1/ansh/transfers", headers=auth(client, "Aarav", "transfer-reserved"), json={
+        "asset_id": PID, "from_user_id": ISSUER, "to_user_id": BUYER,
+        "quantity": 96, "kind": "TRANSFER", "payment_outcome": "SUCCESS"})
+    assert response.status_code == 409 and response.json()["error"]["code"] == "INSUFFICIENT_BALANCE"
+    assert "transfers/prepare" not in marketplace_bridge
 
 
 def test_financing_cannot_reserve_units_committed_to_active_offering(client, seeded_property, marketplace_bridge):

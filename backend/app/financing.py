@@ -16,7 +16,7 @@ from app.properties.models import ApplicationOperation
 from app.properties.archive import require_active, configured_archived_property_ids
 from app.transfers import Identifier
 from app.lenders import LENDERS, DEFAULT_LENDER, terms
-from app.wallet import MAX_CASH, change
+from app.wallet import MAX_CASH, DemoCashEntry, change
 from app.reservations import financing_reserved_quantity, offering_committed_quantity
 
 RESERVED = {'APPROVED', 'DISBURSED', 'REPAID'}
@@ -198,9 +198,9 @@ class FinancingService:
     def action(self, loan_id, action, actor, correlation, lender_id=DEFAULT_LENDER):
         if action not in {'assess', 'approve', 'reject', 'disburse', 'repay', 'release'}:
             raise ApplicationError(404, 'RESOURCE_NOT_FOUND', 'Financing action was not found.')
-        required_role = 'INVESTOR' if action in {'repay', 'release'} else 'LENDER'
+        required_role = 'INVESTOR' if action == 'repay' else 'LENDER'
         if actor.role != required_role:
-            raise ApplicationError(403, 'INSUFFICIENT_PERMISSIONS', 'Investor repayment/release and lender decisions require their respective demo roles.')
+            raise ApplicationError(403, 'INSUFFICIENT_PERMISSIONS', 'Investor repayment and lender release or decisions require their respective demo roles.')
         with self.database.sessions() as session:
             _, initial = self.get(session, loan_id, actor, lender_id)
         # A new approval MUST recheck holdings, even following an earlier assessment.
@@ -216,8 +216,19 @@ class FinancingService:
             previous = dict(assess='APPLIED', approve='ASSESSED', reject=data['state'] if data['state'] in {'APPLIED', 'ASSESSED'} else None, disburse='APPROVED', repay='DISBURSED', release='REPAID')[action]
             if data['state'] != previous:
                 raise ApplicationError(409, 'INVALID_FINANCING_STATE', 'This action does not follow the current financing stage.')
-            if action in {'repay', 'release'} and actor.user_id != data['borrower_id']:
-                raise ApplicationError(403, 'INSUFFICIENT_PERMISSIONS', 'The investor must confirm simulated repayment and release.')
+            if action == 'repay' and actor.user_id != data['borrower_id']:
+                raise ApplicationError(403, 'INSUFFICIENT_PERMISSIONS', 'The investor must confirm simulated repayment.')
+            if action == 'release':
+                repayment_entry = session.scalar(select(DemoCashEntry).where(
+                    DemoCashEntry.loan_id == row.id,
+                    DemoCashEntry.investor_id == data['borrower_id'],
+                    DemoCashEntry.kind == 'REPAYMENT',
+                    DemoCashEntry.amount_minor == int(data['repayment_minor']),
+                ))
+                if data.get('amount_due_minor') != '0' or repayment_entry is None:
+                    raise ApplicationError(409, 'REPAYMENT_NOT_CONFIRMED', 'Full repayment must be confirmed before collateral release.')
+                if not data.get('reservation_active'):
+                    raise ApplicationError(409, 'COLLATERAL_NOT_RESERVED', 'This application has no active collateral reservation to release.')
             if balance is not None:
                 reserved = self.total_reserved(session, data['borrower_id'], data['property_id'])
                 other = reserved - (data['quantity'] if data['state'] in RESERVED else 0)
@@ -244,9 +255,12 @@ class FinancingService:
                 data['amount_due_minor'] = data['repayment_minor']
                 data['disbursed_at'] = now()
             if target == 'REPAID':
-                entry = change(session, data['borrower_id'], 'REPAYMENT', int(data['amount_due_minor']),
+                repayment_amount = int(data['amount_due_minor'])
+                entry = change(session, data['borrower_id'], 'REPAYMENT', repayment_amount,
                                'loan:repay:' + loan_id, loan_id)
                 data['wallet_repayment_entry_id'] = entry['id']
+                data['repaid_amount_minor'] = str(repayment_amount)
+                data['repaid_at'] = now()
                 data['outstanding_principal_minor'] = '0'
                 data['amount_due_minor'] = '0'
             if target == 'RELEASED':

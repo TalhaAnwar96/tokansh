@@ -31,7 +31,7 @@ test('lender drawer actions follow the authorized lifecycle and do not expose hi
  assert.deepEqual(loanActions('LENDER','ASSESSED'),['approve','reject']);
  assert.deepEqual(loanActions('LENDER','APPROVED'),['disburse']);
  assert.deepEqual(loanActions('LENDER','DISBURSED'),[]);
- assert.deepEqual(loanActions('LENDER','REPAID'),[]);
+ assert.deepEqual(loanActions('LENDER','REPAID'),['release']);
  assert.deepEqual(loanActions('LENDER','RELEASED'),[]);
  assert.deepEqual(loanActions('LENDER','REJECTED'),[]);
 });

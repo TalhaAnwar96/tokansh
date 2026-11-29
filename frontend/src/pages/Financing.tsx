@@ -12,7 +12,7 @@ import {Button} from '../components/ui/button';
 import {Field,SelectField,DataRow} from '../components/ui/form';
 import {ReviewDialog} from '../components/ui/dialog';
 
-export function ReservationNotice(){return <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900"><ShieldAlert size={18} className="mt-0.5 shrink-0"/><p><strong>Application record — no blockchain lock or legal pledge.</strong> Reserved ANSH remain transferable on DRUNIX until on-chain collateral controls exist. Reservations reduce financing eligibility only, never your displayed transferable balance.</p></div>;}
+export function ReservationNotice(){return <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900"><ShieldAlert size={18} className="mt-0.5 shrink-0"/><p><strong>Application-level simulated reservation — no blockchain lock or legal pledge.</strong> Reserved ANSH remain owned but are unavailable for new transfers, offerings or financing applications until the associated lender releases them after full repayment.</p></div>;}
 const labels:Record<string,string>={APPLIED:'Application received',ASSESSED:'Eligibility assessed',APPROVED:'Approved · application reservation',REJECTED:'Not eligible',DISBURSED:'Disbursement recorded',REPAID:'Repayment recorded',RELEASED:'Application reservation released'};
 const nextActions:Record<string,{id:string;label:string}>={APPLIED:{id:'assess',label:'Review lender assessment'},ASSESSED:{id:'approve',label:'Approve & reserve'},APPROVED:{id:'disburse',label:'Record disbursement'},DISBURSED:{id:'repay',label:'Record full repayment'},REPAID:{id:'release',label:'Release application reservation'}};
 export function LoanDetails({loan,onAction,busy=false,canRepay=true,role='INVESTOR'}:{loan:Loan;onAction:(action:string)=>void;busy?:boolean;canRepay?:boolean;role?:'INVESTOR'|'LENDER'}){
@@ -25,7 +25,7 @@ export function LoanDetails({loan,onAction,busy=false,canRepay=true,role='INVEST
   <ol className="space-y-3" aria-label="Financing lifecycle">{loan.timeline.map((event,i)=><li key={i} className="flex gap-3"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-[#1769AA]"/><div><p className="text-xs font-semibold text-slate-700">{labels[event.state]}</p><time className="mt-1 block text-[11px] text-slate-500" dateTime={event.timestamp}>{new Date(event.timestamp).toLocaleString()} · recorded action / {event.actor_role.toLowerCase()}</time></div></li>)}</ol>
   {next&&permitted.includes(next.id)&&(canRepay||!['repay','release'].includes(next.id))&&<Button disabled={busy} onClick={()=>onAction(next.id)}>{next.label}<ArrowRight size={14}/></Button>}
   {permitted.includes('reject')&&<Button variant="danger" disabled={busy} onClick={()=>onAction('reject')}>Reject application</Button>}
-  {!canRepay&&['DISBURSED','REPAID'].includes(loan.state)&&<p className="text-xs text-slate-500">The investor must confirm repayment and release.</p>}
+  {!canRepay&&['DISBURSED','REPAID'].includes(loan.state)&&<p className="text-xs text-slate-500">The investor must confirm repayment. A lender must release collateral separately.</p>}
   {loan.state==='RELEASED'&&<p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">Repayment and application reservation release complete. No DRUNIX ownership or lock was changed.</p>}
  </div>;
 }

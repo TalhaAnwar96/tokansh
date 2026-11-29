@@ -8,7 +8,7 @@ class Base(DeclarativeBase):
     pass
 
 
-SCHEMA_REVISION = "0005_showcase_metadata"
+SCHEMA_REVISION = "0006_secondary_offerings"
 
 
 class Database:

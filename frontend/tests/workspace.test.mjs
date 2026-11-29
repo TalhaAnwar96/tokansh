@@ -10,7 +10,8 @@ test('two login workspaces, distinct landing pages and state-specific decisions'
  assert.equal(landing('INVESTOR'),'/overview');assert.equal(landing('LENDER'),'/lender-dashboard');
  for(const state of ['APPLIED','ASSESSED','APPROVED'])assert.deepEqual(loanActions('INVESTOR',state),[]);
  assert.deepEqual(loanActions('LENDER','ASSESSED'),['approve','reject']);assert.deepEqual(loanActions('LENDER','DISBURSED'),[]);
- assert.deepEqual(loanActions('INVESTOR','DISBURSED'),['repay']);assert.deepEqual(loanActions('INVESTOR','REPAID'),['release']);
+ assert.deepEqual(loanActions('INVESTOR','DISBURSED'),['repay']);assert.deepEqual(loanActions('INVESTOR','REPAID'),[]);
+ assert.deepEqual(loanActions('LENDER','REPAID'),['release']);
 });
 test('lender catalogue rejects malformed or duplicate offers; institution comes from the session',()=>{
  const item={id:'axim-bank',name:'Axim Bank',simulated:true,offers:[{id:'standard',annual_rate_bps:1000,max_ltv_percent:60,tenures_months:[6,12]}]};

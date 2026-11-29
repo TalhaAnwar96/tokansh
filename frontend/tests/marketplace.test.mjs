@@ -41,6 +41,14 @@ test('marketplace preserves every active property offering for each investor',()
  assert.equal(visibleOfferings(offerings).some(value=>value.issuer_id===buyer),true);
 });
 
+test('marketplace preserves seller metadata for primary and secondary offerings',()=>{
+ const primary=parseOffering({...base,seller_id:issuer,seller_name:'Aarav',sale_type:'PRIMARY'});
+ const secondary=parseOffering({...base,id:'70000000-0000-4000-8000-000000000004',seller_id:buyer,seller_name:'Meera',sale_type:'SECONDARY'});
+ assert.equal(primary.sale_type,'PRIMARY');
+ assert.equal(secondary.seller_name,'Meera');
+ assert.equal(secondary.sale_type,'SECONDARY');
+});
+
 test('purchase recovery preserves the original idempotency key and operation',()=>{
  const memory=store(),key=purchaseStorageKey(buyer,offering),value={key:'original-key',operationId:purchase,result};
  writePurchaseRecovery(memory,key,value);

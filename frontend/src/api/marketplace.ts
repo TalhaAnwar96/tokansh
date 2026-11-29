@@ -8,7 +8,7 @@ const nonNegativeMoney=(value:unknown):value is string=>value==='0'||money(value
 function malformed():never{throw new RequestError(200,'MALFORMED_RESPONSE','The marketplace response was invalid.');}
 
 export type OfferingStatus='ACTIVE'|'SOLD_OUT'|'CLOSED';
-export type Offering={id:string;property_id:string;issuer_id:string;offered_quantity:number;sold_quantity:number;reserved_quantity:number;available_quantity:number;price_minor:string;currency:'INR';status:OfferingStatus;created_at:string;updated_at:string};
+export type Offering={id:string;property_id:string;issuer_id:string;seller_id?:string;seller_name?:string|null;sale_type?:'PRIMARY'|'SECONDARY';offered_quantity:number;sold_quantity:number;reserved_quantity:number;available_quantity:number;price_minor:string;currency:'INR';status:OfferingStatus;created_at:string;updated_at:string};
 export type PurchaseState='RESERVED'|'PREPARING'|'PREPARED'|'SUBMISSION_PENDING'|'SUBMITTED'|'UNKNOWN'|'COMMITTED_PENDING_SETTLEMENT'|'SETTLED'|'FAILED'|'COMMITTED_INVALID'|'RECONCILIATION_REQUIRED';
 export type Purchase={operation_id:string;offering_id:string;property_id:string;buyer_id:string;seller_id:string;quantity:number;price_minor:string;total_amount_minor:string;currency:'INR';state:PurchaseState;transfer_operation_id:string|null;transaction_id:string|null;error_code:string|null;created_at:string;updated_at:string};
 export type WalletBalance={investor_id:string;balance_minor:string;reserved_minor:string;available_minor:string;currency:'INR';simulated:true};
@@ -16,7 +16,10 @@ export function parseOffering(value:unknown):Offering{
  if(!isRecord(value)||typeof value.id!=='string'||!uuid.test(value.id)||typeof value.property_id!=='string'||!uuid.test(value.property_id)||typeof value.issuer_id!=='string'||!uuid.test(value.issuer_id)||
   !integer(value.offered_quantity)||value.offered_quantity<1||!integer(value.sold_quantity)||!integer(value.reserved_quantity)||!integer(value.available_quantity)||
   value.available_quantity!==value.offered_quantity-value.sold_quantity-value.reserved_quantity||!money(value.price_minor)||value.currency!=='INR'||
-  !['ACTIVE','SOLD_OUT','CLOSED'].includes(String(value.status))||typeof value.created_at!=='string'||typeof value.updated_at!=='string')return malformed();
+  !['ACTIVE','SOLD_OUT','CLOSED'].includes(String(value.status))||typeof value.created_at!=='string'||typeof value.updated_at!=='string'||
+  ('seller_id' in value&&(typeof value.seller_id!=='string'||!uuid.test(value.seller_id)))||
+  ('seller_name' in value&&(value.seller_name!==null&&(typeof value.seller_name!=='string'||!value.seller_name.trim())))||
+  ('sale_type' in value&&!['PRIMARY','SECONDARY'].includes(String(value.sale_type))))return malformed();
  return value as Offering;
 }
 export function parseOfferings(value:unknown):Offering[]{if(!Array.isArray(value))return malformed();return value.map(parseOffering);}
