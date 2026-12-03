@@ -6,7 +6,7 @@ TokANSH is an NPCI × Citi DRUNIX hackathon prototype for **fractional real-esta
 
 **The idea:** Tokenization should do more than divide an asset. TokANSH connects issuance, ownership, secondary liquidity, portfolio visibility, and financing in one experience.
 
-[Watch the introduction](videos/TokANSH.mp4) · [Explore the architecture](docs/ARCHITECTURE.md) · [Demo walkthrough](docs/DEMO_SCRIPT.md)
+[Watch the introduction](https://www.youtube.com/watch?v=x6PWqTEKfZs) · [Explore the architecture](docs/ARCHITECTURE.md) · [Demo walkthrough](https://www.youtube.com/watch?v=wJvW7mqzGwE)
 
 ![TokANSH dashboard design preview](design-references/dashboard-approved.png)
 
