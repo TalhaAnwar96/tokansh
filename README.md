@@ -28,7 +28,7 @@ TokANSH is an NPCI × Citi DRUNIX hackathon prototype for **fractional real-esta
 React + TypeScript (Vite)
            |
            v
-      FastAPI (Python) -------- SQLite
+      FastAPI (Python) -------- SQLite or PostgreSQL
            |
            v
     Go DRUNIX Gateway
@@ -46,7 +46,7 @@ React + TypeScript (Vite)
 | API and workflows | Python, FastAPI, SQLAlchemy, Alembic |
 | Ledger integration | Go, DRUNIX Gateway SDK |
 | Ledger | DRUNIX with TokANSH chaincode |
-| Application persistence | SQLite |
+| Application persistence | SQLite (local) or PostgreSQL (hosted) |
 
 DRUNIX is the source of truth for committed ANSH issuance and ownership transfers. SQLite stores property applications, offerings, reservations, simulated cash and financing operations. A successful API response alone is not proof of ledger commitment.
 
@@ -62,7 +62,7 @@ cd tokansh
 
 # First-time application dependencies
 python3 -m venv backend/.venv
-backend/.venv/bin/python -m pip install -r backend/requirements-dev.txt
+backend/.venv/bin/python -m pip install -r backend/requirements.txt
 npm --prefix frontend ci
 
 # Once DRUNIX, credentials and the application database are provisioned:
@@ -70,7 +70,7 @@ npm --prefix frontend ci
 ./scripts/tokansh-app.sh status
 ```
 
-The launcher requires the private local profile at `~/.config/tokansh/local.env` (permissions `0600`) and the existing SQLite database at `~/.local/share/tokansh/tokansh.db` on migration **`0006_secondary_offerings`**. Refer to [backend/.env.example](backend/.env.example) and [gateway/.env.example](gateway/.env.example) for configuration names; never commit credentials or signing material. The launcher checks compatibility but **does not create, migrate, or reset** the database or start DRUNIX.
+The launcher requires the private local profile at `~/.config/tokansh/local.env` (permissions `0600`) and the existing SQLite database at `~/.local/share/tokansh/tokansh.db` on migration **`0008`** (`cd backend && alembic upgrade head`). Refer to [backend/.env.example](backend/.env.example) and [gateway/.env.example](gateway/.env.example) for configuration names; never commit credentials or signing material. The launcher checks compatibility but **does not create, migrate, or reset** the database or start DRUNIX.
 
 | Service | Local URL |
 | --- | --- |
@@ -85,6 +85,21 @@ The launcher requires the private local profile at `~/.config/tokansh/local.env`
 ```
 
 The launcher only manages local application processes. Complete or reconcile in-flight ledger operations before restarting services.
+
+### This branch: main's UI on the `feature/db_schema` backend
+
+The frontend is main's, unchanged apart from a two-line TypeScript build fix. The backend serves main's
+API at `/api/v1` (see [docs/KAMLESH_UI_COMPAT.md](docs/KAMLESH_UI_COMPAT.md)); its own API is at
+`/api/core/v1`.
+
+- Frontend settings: `VITE_API_MODE=real` and `VITE_API_BASE_URL=<backend URL>` (otherwise the UI runs
+  in preview mode with scripted data).
+- Register a created property on DRUNIX (main's operator step):
+  `cd backend && python -m scripts.register_property <property_id>`.
+- Issuance is not in main's UI: call `POST /api/v1/ansh/issuances` as the issuer (as main's scripts do).
+- Optional showcase catalogue: `python -m scripts.seed_demo --with-showcase`, then
+  `python -m scripts.provision_showcase --apply --allow-live-writes` (fixed property IDs: use a ledger
+  that has not registered them before).
 
 ## Explore the demo
 
