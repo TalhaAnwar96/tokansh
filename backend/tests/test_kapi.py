@@ -135,3 +135,60 @@ def test_issuance_rules(api, ledger):
     done = meera.post(f"/ansh/issuances/{pending['operation_id']}/reconcile").json()["data"]
     assert parse("properties", "parseIssuance", done)["state"] == "COMMITTED_VALID"
     assert len([c for c in ledger.calls if c == ("submit", "issuance")]) == 1  # reconciled, never resubmitted
+
+
+# ---------------------------------------------------------------- transfers and balances
+
+AARAV_ID = "00000000-0000-4000-8000-000000000003"
+RECIPIENT_ID = "00000000-0000-4000-8000-000000000005"
+
+
+def transfer_body(prop_id, frm, to, qty, kind="TRANSFER", outcome="SUCCESS"):
+    return {"asset_id": prop_id, "from_user_id": frm, "to_user_id": to, "quantity": qty, "kind": kind,
+            "payment_outcome": outcome}
+
+
+def test_acquisition_transfer_balance_and_failed_payment(api, ledger):
+    ledger.hex_tx = True  # main's UI accepts only 64-hex transaction ids
+    _meera, prop, _ = issued_property(api)
+    aarav = Client(api, "aarav")
+    buy = transfer_body(prop["id"], MEERA_ID, AARAV_ID, 500, "ACQUISITION")
+    r = aarav.post("/ansh/transfers", buy)
+    assert r.status_code == 200, r.json()
+    done = parse("transfers", "parseTransfer", r.json()["data"], buy)
+    assert done["state"] == "COMMITTED_VALID" and done["payment"]["status"] == "SUCCESS" and done["ownership_confirmed"]
+    bal = parse("transfers", "parseBalance", aarav.get(f"/ansh/balances/{prop['id']}/{AARAV_ID}").json()["data"],
+                prop["id"], AARAV_ID)
+    assert bal["quantity"] == 500
+    assert aarav.get(f"/ansh/balances/{prop['id']}/{MEERA_ID}").status_code == 403  # only your own balance
+    send = transfer_body(prop["id"], AARAV_ID, RECIPIENT_ID, 100)
+    sent = parse("transfers", "parseTransfer", aarav.post("/ansh/transfers", send).json()["data"], send)
+    assert sent["state"] == "COMMITTED_VALID" and ledger.balance(prop["id"], AARAV_ID) == (400, 0)
+    status = aarav.get(f"/ansh/transfers/{sent['operation_id']}/status").json()["data"]
+    assert parse("transfers", "parseTransfer", status, send, sent["operation_id"])["state"] == "COMMITTED_VALID"
+    failed = transfer_body(prop["id"], AARAV_ID, RECIPIENT_ID, 50, outcome="FAILED")
+    before = list(ledger.calls)
+    res = parse("transfers", "parseTransfer", aarav.post("/ansh/transfers", failed).json()["data"], failed)
+    assert res["state"] == "PAYMENT_FAILED" and res["transaction_id"] is None and ledger.calls == before  # no ledger call
+
+
+def test_transfer_rules(api, ledger):
+    ledger.hex_tx = True
+    _meera, prop, _ = issued_property(api)
+    aarav = Client(api, "aarav")
+    too_many = transfer_body(prop["id"], MEERA_ID, AARAV_ID, 6001, "ACQUISITION")
+    r = aarav.post("/ansh/transfers", too_many)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "INSUFFICIENT_BALANCE"
+    not_mine = transfer_body(prop["id"], MEERA_ID, RECIPIENT_ID, 1)
+    assert aarav.post("/ansh/transfers", not_mine).status_code == 403
+    wrong_seller = transfer_body(prop["id"], RECIPIENT_ID, AARAV_ID, 1, "ACQUISITION")
+    assert aarav.post("/ansh/transfers", wrong_seller).json()["error"]["code"] == "INVALID_SELLER"
+    ledger.next_outcome["transfer"] = "SUBMIT_UNKNOWN"
+    buy = transfer_body(prop["id"], MEERA_ID, AARAV_ID, 10, "ACQUISITION")
+    r = aarav.post("/ansh/transfers", buy)
+    pending = parse("transfers", "parseTransfer", r.json()["data"], buy)
+    assert r.status_code == 202 and pending["state"] == "UNKNOWN"
+    ledger.hide_status = False
+    done = aarav.post(f"/ansh/transfers/{pending['operation_id']}/reconcile").json()["data"]
+    assert parse("transfers", "parseTransfer", done, buy)["state"] == "COMMITTED_VALID"
+    assert len([c for c in ledger.calls if c == ("submit", "transfer")]) == 1  # never resubmitted

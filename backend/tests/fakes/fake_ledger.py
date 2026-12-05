@@ -32,6 +32,9 @@ class FakeLedger:
         self._block = itertools.count(10)
         self.available = True
         self.hide_status = False
+        # main's frontend accepts only 64-hex transaction ids; contract tests switch this on.
+        # The value is still a TEST-ONLY artefact: sha256 of a "TEST-ONLY-TX-n" label.
+        self.hex_tx = False
         # kind -> UNAVAILABLE | REJECT:<CODE> | SUBMIT_UNKNOWN | COMMIT_FAILED | STATUS_UNKNOWN
         self.next_outcome: dict[str, str] = {}
 
@@ -71,6 +74,8 @@ class FakeLedger:
             raise LedgerRejected(mode.split(":", 1)[1], "TEST-ONLY rejection")
         self._validate(kind, command)
         tx = f"TEST-ONLY-TX-{next(self._tx):05d}"
+        if self.hex_tx:
+            tx = hashlib.sha256(tx.encode()).hexdigest()
         digest = hashlib.sha256(json.dumps(command, separators=(",", ":")).encode()).hexdigest()
         artifact = {"version": 1, "channel": "mychannel", "chaincode": "tokansh", "signer": "TEST-ONLY",
                     "command": command, "request_digest": digest, "transaction_id": tx,

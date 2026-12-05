@@ -24,6 +24,7 @@ GROUPS = [
                                               "reconciliation_cases", "idempotency_records"]),
     ("Collateral financing", ["collateral_pledges", "loans", "credit_assessments", "loan_repayments"]),
     ("Demo cash wallet (simulated)", ["demo_cash_accounts", "demo_cash_entries"]),
+    ("main API operations (Kamlesh's frontend)", ["main_operations"]),
     ("Distributions", ["ownership_snapshots", "ownership_snapshot_lines", "distributions",
                        "distribution_entitlements"]),
     ("REIT holdings", ["reit_holdings"]),

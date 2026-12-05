@@ -26,6 +26,13 @@ Main has no approval screen: a property is created `DRAFT`, an **operator** regi
 Here: `python -m scripts.register_property <property_id>` approves (approved supply = proposed
 supply) and runs the normal DRUNIX registration through the executor.
 
+## Notes
+
+- Migration 0008 (`main_operations`) holds main's records with no other home here (payment-failed
+  transfers, simulated financing applications). The parked login branch `wip/login-auth` also has a
+  0008; renumber it to 0009 when that work resumes.
+- Contract tests (`backend/tests/test_kapi.py`) run main's own frontend parsers on every response.
+
 ## State vocabulary (ledger workflow)
 
 | Our `OperationStatus` | Main's state |
@@ -48,7 +55,7 @@ supply) and runs the normal DRUNIX registration through the executor.
 | GET /api/v1/system/status | ledger health | DONE |
 | GET/POST /properties, GET /properties/{id}, GET /properties/{id}/issuance-state | properties | DONE |
 | POST /ansh/issuances, GET …/{id}[/status], POST …/{id}/reconcile | issuance + executor | DONE |
-| POST /ansh/transfers, GET …/{id}[/status], POST …/{id}/reconcile, GET /ansh/balances/{p}/{h} | transfers + executor | TODO |
+| POST /ansh/transfers, GET …/{id}[/status], POST …/{id}/reconcile, GET /ansh/balances/{p}/{h} | transfers + executor + main_operations | DONE |
 | /demo-wallet, /demo-wallet/activity, /demo-wallet/{action} | wallet | TODO |
 | /marketplace/offerings (+ /{id}, /{id}/close), /marketplace/purchases (+ /{id}, /reconcile) | listings + orders | TODO |
 | GET /portfolio | positions + live balances | TODO |

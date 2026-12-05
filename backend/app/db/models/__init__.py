@@ -10,9 +10,11 @@ from app.db.models.distributions import (Distribution, DistributionEntitlement, 
                                          OwnershipSnapshotLine)
 from app.db.models.reit import ReitHolding
 from app.db.models.events import AssetEvent, AuditEvent
+from app.db.models.main_api import MainOperation
 from app.db.models.wallet import DemoCashAccount, DemoCashEntry
 
 __all__ = [
+    "MainOperation",
     "User", "Property", "PropertyDocument", "PropertyReview", "PropertyValuation",
     "LedgerOperation", "LedgerEvent", "LedgerEventCursor", "ReconciliationCase", "IdempotencyRecord",
     "AnshIssuance", "OwnershipPosition", "MarketplaceListing", "PurchaseOrder", "PaymentRecord",

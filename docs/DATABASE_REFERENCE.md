@@ -4,7 +4,7 @@
 > `backend/sql/dml_playbook.sql`. Do not edit by hand; a test fails when this file is stale.
 > Design rationale and open decisions are in [`DATABASE.md`](DATABASE.md).
 
-28 tables. Part 1 is the schema (DDL), Part 2 the enumerations, Part 3 the DML playbook.
+29 tables. Part 1 is the schema (DDL), Part 2 the enumerations, Part 3 the DML playbook.
 
 ## Part 1 — Tables
 
@@ -629,6 +629,31 @@ Rules enforced by the database:
 - `ck_demo_cash_entries_loan_entries_need_loan`: `kind NOT IN ('DISBURSEMENT','REPAYMENT') OR loan_id IS NOT NULL`
 
 Indexes: `ix_demo_cash_entries_account_time` (account_id, created_at); `ix_demo_cash_entries_loan_id` (loan_id).
+
+### main API operations (Kamlesh's frontend)
+
+#### `main_operations`
+
+An operation of main's API (Kamlesh's frontend) that has no equivalent record here.
+
+E.g. a transfer whose simulated payment failed (no ledger operation is ever created) or a
+simulated financing application. Ledger work still goes through ledger_operations.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | varchar(36) | no |  | primary key |
+| `kind` | varchar(40) | no |  |  |
+| `actor_id` | varchar(36) | no |  | → `users.id` |
+| `property_id` | varchar(36) | yes |  | → `properties.id` |
+| `state` | varchar(40) | no |  |  |
+| `request_json` | varchar(None) | no |  |  |
+| `data_json` | varchar(None) | yes |  |  |
+| `ledger_operation_id` | varchar(36) | yes |  | → `ledger_operations.id` |
+| `error_code` | varchar(64) | yes |  |  |
+| `created_at` | timestamp (UTC) | no | now |  |
+| `updated_at` | timestamp (UTC) | no | now |  |
+
+Indexes: `ix_main_operations_actor_kind` (actor_id, kind); `ix_main_operations_ledger_operation_id` (ledger_operation_id); `ix_main_operations_property_id` (property_id).
 
 ### Distributions
 

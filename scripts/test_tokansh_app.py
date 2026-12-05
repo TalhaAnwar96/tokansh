@@ -147,7 +147,7 @@ class LifecycleTests(unittest.TestCase):
         self.assertFalse(db.exists())
         with sqlite3.connect(db) as connection:
             connection.execute('CREATE TABLE alembic_version(version_num TEXT)')
-            connection.execute("INSERT INTO alembic_version VALUES ('0007')")
+            connection.execute("INSERT INTO alembic_version VALUES ('0008')")
             for table in ('properties','demo_cash_entries'):connection.execute('CREATE TABLE '+table+'(id TEXT)')
             connection.execute('CREATE TABLE ledger_operations(id TEXT,entity_id TEXT,status TEXT,artifact_json TEXT,transaction_id TEXT)')
         db.chmod(0o600);before=db.read_bytes()
@@ -173,7 +173,7 @@ class LifecycleTests(unittest.TestCase):
             connection.execute("INSERT INTO alembic_version VALUES ('0006')")
         db.chmod(0o600)
         with patch.dict(os.environ,{},clear=True):
-            with self.assertRaisesRegex(app.Failure,'0007'):
+            with self.assertRaisesRegex(app.Failure,'0008'):
                 app.configuration()
 
     def test_concurrent_command_lock_and_health_timeout(self):
