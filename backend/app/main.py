@@ -79,6 +79,8 @@ def create_app(settings: Settings | None = None, ledger: LedgerPort | None = Non
         log.exception("unhandled error", extra={"correlation_id": getattr(request.state, "correlation_id", None)})
         return _error(request, 500, "INTERNAL_ERROR", "An unexpected error occurred.")
 
+    from app.kapi import router as main_api_router  # main's frontend contract at /api/v1
+    app.include_router(main_api_router)
     app.include_router(auth_router(get_db, current_user))
     for module in (system, properties, issuance, marketplace, transfers, portfolio, financing, lenders, wallet,
                    distributions, audit_api):
