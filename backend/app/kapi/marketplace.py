@@ -265,7 +265,7 @@ def _purchase_ref(ref: str) -> str | None:
 
 def entry_view(e: m.DemoCashEntry) -> dict:
     return {"id": e.id, "kind": KIND.get(e.kind.value, e.kind.value), "amount_minor": str(e.amount_minor),
-            "balance_after_minor": str(e.balance_after_minor), "loan_id": e.loan_id,
+            "balance_after_minor": str(e.balance_after_minor), "loan_id": e.loan_id or e.main_operation_id,
             "purchase_id": _purchase_ref(e.reference_key), "created_at": _iso(e.created_at), "currency": "INR",
             "simulated": True, "status": "SIMULATED_COMPLETED"}
 

@@ -303,3 +303,46 @@ def test_portfolio_reads_drunix_and_reservations(api, ledger):
     down = parse("properties", "parsePortfolio", rohan.get("/portfolio").json()["data"], rohan.session["user_id"])
     assert down["aggregate"]["status"] == "UNAVAILABLE" and down["items"][0]["owned_units"] is None
     assert Client(api, "axim-bank").get("/portfolio").status_code == 403
+
+
+# ---------------------------------------------------------------- financing
+
+def test_financing_lifecycle_with_reservation(api, ledger):
+    ledger.hex_tx = True
+    meera, prop, _ = issued_property(api)
+    offer = meera.post("/marketplace/offerings", {"property_id": prop["id"], "quantity": 1000}).json()["data"]
+    rohan, bank = Client(api, "rohan"), Client(api, "axim-bank")
+    rohan.post("/marketplace/purchases", {"offering_id": offer["id"], "quantity": 300})
+    assert parse("demoFinance", "parseLenders", rohan.get("/financing/lenders").json()["data"])[0]["id"] == "axim-bank"
+    elig = parse("financing", "parseEligibility", rohan.get(f"/financing/eligibility/{prop['id']}").json()["data"],
+                 prop["id"], rohan.session["user_id"])
+    assert (elig["owned"], elig["eligible_simulated"]) == (300, 300)
+    body = {"property_id": prop["id"], "quantity": 200, "unit_value_minor": "100000", "ltv_percent": 60,
+            "annual_rate_bps": 1000, "term_months": 12}
+    r = rohan.post("/financing/applications", body)
+    assert r.status_code == 201, r.json()
+    loan = parse("financing", "parseLoan", r.json()["data"])
+    assert (loan["state"], loan["principal_minor"], loan["repayment_minor"]) == ("APPLIED", "12000000", "13200000")
+    assert rohan.post("/financing/applications", {**body, "quantity": 301}).json()["error"]["code"] == "INSUFFICIENT_COLLATERAL"
+    assert Client(api, "real-finance").post(f"/financing/applications/{loan['id']}/assess").status_code == 403
+    for action, state in (("assess", "ASSESSED"), ("approve", "APPROVED")):
+        loan = parse("financing", "parseLoan", bank.post(f"/financing/applications/{loan['id']}/{action}").json()["data"])
+        assert loan["state"] == state
+    assert loan["reservation_active"] is True
+    send = transfer_body(prop["id"], rohan.session["user_id"], RECIPIENT_ID, 101)
+    assert rohan.post("/ansh/transfers", send).json()["error"]["code"] == "INSUFFICIENT_BALANCE"  # 200 reserved
+    item = rohan.get("/portfolio").json()["data"]["items"][0]
+    assert (item["pledged_units"], item["transferable_units"]) == (200, 100)
+    assert bank.post(f"/financing/applications/{loan['id']}/release").json()["error"]["code"] == "INVALID_FINANCING_STATE"
+    loan = parse("financing", "parseLoan", bank.post(f"/financing/applications/{loan['id']}/disburse").json()["data"])
+    assert loan["state"] == "DISBURSED" and loan["amount_due_minor"] == "13200000"
+    entries = rohan.get("/demo-wallet/activity").json()["data"]
+    assert parse("demoFinance", "parseEntry", entries[0])["kind"] == "DISBURSEMENT" and entries[0]["loan_id"] == loan["id"]
+    loan = parse("financing", "parseLoan", rohan.post(f"/financing/applications/{loan['id']}/repay").json()["data"])
+    assert loan["state"] == "REPAID" and loan["reservation_active"] is True  # held until the lender releases
+    loan = parse("financing", "parseLoan", bank.post(f"/financing/applications/{loan['id']}/release").json()["data"])
+    assert loan["state"] == "RELEASED" and loan["reservation_active"] is False
+    assert [l["id"] for l in bank.get("/financing/applications").json()["data"]] == [loan["id"]]
+    assert Client(api, "real-finance").get("/financing/applications").json()["data"] == []
+    assert parse("transfers", "parseTransfer", rohan.post("/ansh/transfers", send).json()["data"], send)["state"] \
+        == "COMMITTED_VALID"  # released units move again

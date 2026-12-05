@@ -614,6 +614,7 @@ repayment or top-up can never be applied twice.
 | `balance_after_minor` | bigint | no |  | paise |
 | `currency` | varchar(3) | no | `INR` |  |
 | `loan_id` | varchar(36) | yes |  | → `loans.id` |
+| `main_operation_id` | varchar(36) | yes |  | → `main_operations.id` |
 | `reference_key` | varchar(200) | no |  |  |
 | `simulation_flag` | boolean | no | `true` |  |
 | `created_at` | timestamp (UTC) | no | now |  |
@@ -626,9 +627,9 @@ Rules enforced by the database:
 - `ck_demo_cash_entries_balance_after_non_negative`: `balance_after_minor >= 0`
 - `ck_demo_cash_entries_currency_iso`: `length(currency) = 3 AND currency = upper(currency)`
 - `ck_demo_cash_entries_entry_is_simulated`: `simulation_flag`
-- `ck_demo_cash_entries_loan_entries_need_loan`: `kind NOT IN ('DISBURSEMENT','REPAYMENT') OR loan_id IS NOT NULL`
+- `ck_demo_cash_entries_loan_entries_need_loan`: `kind NOT IN ('DISBURSEMENT','REPAYMENT') OR loan_id IS NOT NULL OR main_operation_id IS NOT NULL`
 
-Indexes: `ix_demo_cash_entries_account_time` (account_id, created_at); `ix_demo_cash_entries_loan_id` (loan_id).
+Indexes: `ix_demo_cash_entries_account_time` (account_id, created_at); `ix_demo_cash_entries_loan_id` (loan_id); `ix_demo_cash_entries_main_operation_id` (main_operation_id).
 
 ### main API operations (Kamlesh's frontend)
 

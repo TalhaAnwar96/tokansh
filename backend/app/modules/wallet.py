@@ -38,7 +38,7 @@ def balance(db: Session, user_id: str) -> int:
 
 
 def move(db: Session, user_id: str, kind: WalletEntryKind, amount_minor: int, reference_key: str,
-         loan_id: str | None = None) -> m.DemoCashEntry:
+         loan_id: str | None = None, main_operation_id: str | None = None) -> m.DemoCashEntry:
     """Credit or debit inside the caller's transaction. A repeated reference_key returns the original entry."""
     existing = db.scalar(sa.select(m.DemoCashEntry).filter_by(reference_key=reference_key))
     if existing is not None:
@@ -50,7 +50,7 @@ def move(db: Session, user_id: str, kind: WalletEntryKind, amount_minor: int, re
                        {"balance": from_minor(acct.balance_minor), "required": from_minor(amount_minor)})
     acct.balance_minor += -amount_minor if debit else amount_minor
     entry = m.DemoCashEntry(account_id=acct.id, kind=kind, amount_minor=amount_minor,
-                            balance_after_minor=acct.balance_minor, loan_id=loan_id, reference_key=reference_key)
+                            balance_after_minor=acct.balance_minor, loan_id=loan_id, reference_key=reference_key, main_operation_id=main_operation_id)
     db.add(entry)
     audit(db, entity_type="demo_cash", entity_id=acct.id, operation_type=f"CASH_{kind.value}", actor_id=user_id,
           new_state=from_minor(acct.balance_minor), source=EventSource.PAYMENT_SIMULATOR,

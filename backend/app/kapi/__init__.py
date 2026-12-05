@@ -5,8 +5,8 @@ logic runs on this backend's models and ledger executor. See docs/KAMLESH_UI_COM
 """
 from fastapi import APIRouter
 
-from app.kapi import auth, marketplace, portfolio, properties, system, transfers
+from app.kapi import auth, financing, marketplace, portfolio, properties, system, transfers
 
 router = APIRouter(prefix="/api/v1")
-for _module in (auth, system, properties, transfers, marketplace, portfolio):
+for _module in (auth, system, properties, transfers, marketplace, portfolio, financing):
     router.include_router(_module.router)

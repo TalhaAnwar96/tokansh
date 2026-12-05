@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from app.db import models as m
 from app.db.enums import ListingStatus
 
-FINANCING_RESERVING = {"APPROVED", "DISBURSED"}
+FINANCING_RESERVING = {"APPROVED", "DISBURSED", "REPAID"}  # held until the lender releases
 OPEN_LISTING = (ListingStatus.ACTIVE, ListingStatus.PARTIALLY_FILLED)
 
 

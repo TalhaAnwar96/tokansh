@@ -36,7 +36,8 @@ class DemoCashEntry(Base):
         sa.CheckConstraint("amount_minor > 0", name="amount_positive"),
         sa.CheckConstraint("balance_after_minor >= 0", name="balance_after_non_negative"),
         sa.CheckConstraint("simulation_flag", name="entry_is_simulated"),
-        sa.CheckConstraint("kind NOT IN ('DISBURSEMENT','REPAYMENT') OR loan_id IS NOT NULL", name="loan_entries_need_loan"),
+        sa.CheckConstraint("kind NOT IN ('DISBURSEMENT','REPAYMENT') OR loan_id IS NOT NULL OR main_operation_id IS NOT NULL",
+                           name="loan_entries_need_loan"),
         sa.Index("ix_demo_cash_entries_account_time", "account_id", "created_at"),
     )
 
@@ -47,6 +48,7 @@ class DemoCashEntry(Base):
     balance_after_minor = money()
     currency = currency_col()
     loan_id = fk("loans.id", nullable=True)
+    main_operation_id = fk("main_operations.id", nullable=True)  # main's simulated financing applications
     reference_key = text(200)
     simulation_flag = flag(True)
     created_at = created_at()
