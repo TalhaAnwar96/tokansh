@@ -159,8 +159,12 @@ def apply(command: FinancingRequest, request: Request, db: DB, user: User, ledge
         db.commit()
         return 201, data
 
+    def now_(d):
+        rec = db.get(m.MainOperation, d["id"])
+        return 201, _load(rec)
+
     return run_idempotent(request, db, f"POST /api/v1/financing/applications by {user.id}",
-                          {"user": user.id, **command.model_dump()}, op)
+                          {"user": user.id, **command.model_dump()}, op, current=now_)
 
 
 @router.post("/applications/{loan_id}/{action}")

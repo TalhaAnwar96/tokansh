@@ -228,7 +228,12 @@ def create_purchase(command: PurchaseRequest, request: Request, db: DB, user: Us
         sync(db, rec)
         return ledger_view.http_status(rec.state if rec.state != "SETTLED" else "COMMITTED_VALID"), purchase_view(db, rec)
 
-    return run_idempotent(request, db, f"POST /api/v1/marketplace/purchases by {user.id}", {"user": user.id, **command.model_dump()}, op)
+    def now_(d):
+        rec = sync(db, _purchase(db, d["operation_id"], user))
+        return ledger_view.http_status(rec.state if rec.state != "SETTLED" else "COMMITTED_VALID"), purchase_view(db, rec)
+
+    return run_idempotent(request, db, f"POST /api/v1/marketplace/purchases by {user.id}", {"user": user.id, **command.model_dump()}, op,
+                          current=now_)
 
 
 def _purchase(db, purchase_id: str, user: m.User) -> m.MainOperation:

@@ -109,7 +109,12 @@ def create_transfer(command: TransferRequest, request: Request, db: DB, user: Us
                            {"operation_id": rec.id})
         return ledger_view.http_status(res["state"]), res
 
-    return run_idempotent(request, db, f"POST /api/v1/ansh/transfers by {user.id}", {"user": user.id, **command.model_dump()}, op)
+    def now_(d):
+        res = result(db, _record(db, d["operation_id"], user))
+        return ledger_view.http_status(res["state"]), res
+
+    return run_idempotent(request, db, f"POST /api/v1/ansh/transfers by {user.id}", {"user": user.id, **command.model_dump()}, op,
+                          current=now_)
 
 
 @router.get("/transfers/{operation_id}")

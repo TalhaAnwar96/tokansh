@@ -98,7 +98,7 @@ API at `/api/v1` (see [docs/KAMLESH_UI_COMPAT.md](docs/KAMLESH_UI_COMPAT.md)); i
   `cd backend && python -m scripts.register_property <property_id>`.
 - Issuance is not in main's UI: call `POST /api/v1/ansh/issuances` as the issuer (as main's scripts do).
 - Optional showcase catalogue: `python -m scripts.seed_demo --with-showcase`, then
-  `python -m scripts.provision_showcase --apply --allow-live-writes` (fixed property IDs: use a ledger
+  `python -m scripts.seed_showcase --apply --allow-live-writes` (main's script) (fixed property IDs: use a ledger
   that has not registered them before).
 
 ## Explore the demo

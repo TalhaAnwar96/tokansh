@@ -69,7 +69,7 @@ USERS = [
 # Showcase catalogue (adopted from main's seed_showcase.py). Synthetic properties at an illustrative
 # INR 1,000 per ANSH, supply = valuation / 1,000. Seeded only as SUBMITTED application records:
 # approval, DRUNIX registration, issuance and holdings happen through the API
-# (scripts/provision_showcase.py), never by writing ledger-shaped rows here.
+# (scripts/seed_showcase.py, as on main), never by writing ledger-shaped rows here.
 SHOWCASE_PRICE = 1_000 * INR
 # (symbol, name, city, property type, size, valuation INR, description, risk note)
 SHOWCASE = [
@@ -150,7 +150,7 @@ def seed(session: Session, with_property: bool = False, with_showcase: bool = Fa
                 existing.size_description, existing.risk_profile, existing.description = size, risk, desc
             if not _add(session, m.Property, pid, property_name=name, property_type=ptype,
                         description=desc, size_description=size, risk_profile=risk,
-                        address=f"Demo address, {city}", city=city.split(", ")[-1], country="India",
+                        address=city, city=city.split(", ")[-1], country="India",
                         illustrative_valuation_minor=valuation, proposed_supply=valuation // SHOWCASE_PRICE,
                         proposed_issue_price_minor=SHOWCASE_PRICE, issuer_id=user_id("meera"),
                         approval_status=PropertyStatus.SUBMITTED, friendly_symbol=symbol, is_synthetic=True):

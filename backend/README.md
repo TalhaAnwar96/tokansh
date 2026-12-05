@@ -116,7 +116,8 @@ backend/
 │   └── models/                     one file per domain module (26 tables)
 ├── scripts/
 │   ├── seed_demo.py                synthetic demo data (users, REITs, TechPark, showcase catalogue)
-│   ├── provision_showcase.py       drives the showcase through the API and DRUNIX (guarded)
+│   ├── seed_showcase.py            main's showcase provisioning through main's API and DRUNIX (guarded)
+│   ├── register_property.py        operator step: approve and register a property on DRUNIX
 │   ├── gen_db_reference.py         regenerates docs/DATABASE_REFERENCE.md
 │   └── playbook.py                 parser for the DML playbook
 ├── sql/dml_playbook.sql
@@ -151,7 +152,7 @@ pytest                                            # 78 tests (60 database + 18 A
 | Seed users and REIT data | `python -m scripts.seed_demo` |
 | Also seed TechPark One as a draft | `python -m scripts.seed_demo --with-property` |
 | Also seed the 8 showcase properties (awaiting review) | `python -m scripts.seed_demo --with-showcase` |
-| Take the showcase through DRUNIX (approve, register, issue, list, investor purchases) | `python -m scripts.provision_showcase` (dry run), then `--apply --allow-live-writes` |
+| Provision main's showcase on DRUNIX (register, issue, allocations, offerings, wallets, lender loans) | `python -m scripts.seed_showcase` (plan), then `--apply --allow-live-writes` |
 | Regenerate the reference document | `python -m scripts.gen_db_reference` |
 | Run tests | `pytest` |
 | Reset a local database | delete `data/tokansh.db`, then `alembic upgrade head` |

@@ -346,3 +346,29 @@ def test_financing_lifecycle_with_reservation(api, ledger):
     assert Client(api, "real-finance").get("/financing/applications").json()["data"] == []
     assert parse("transfers", "parseTransfer", rohan.post("/ansh/transfers", send).json()["data"], send)["state"] \
         == "COMMITTED_VALID"  # released units move again
+
+
+def test_replays_report_the_current_state_as_on_main(api, ledger):
+    """main's API answers a repeated request with the original operation's current state."""
+    ledger.hex_tx = True
+    _meera, prop, _ = issued_property(api)
+    rohan, bank = Client(api, "rohan"), Client(api, "axim-bank")
+    rohan.post("/marketplace/purchases", {"offering_id": _meera.post(
+        "/marketplace/offerings", {"property_id": prop["id"], "quantity": 1000}).json()["data"]["id"], "quantity": 10})
+    body = {"property_id": prop["id"], "quantity": 1, "unit_value_minor": "100000", "ltv_percent": 60,
+            "annual_rate_bps": 1000, "term_months": 12}
+    first = rohan.post("/financing/applications", body, key="loan-1").json()["data"]
+    bank.post(f"/financing/applications/{first['id']}/assess")
+    again = rohan.post("/financing/applications", body, key="loan-1").json()
+    assert again["data"]["id"] == first["id"] and again["data"]["state"] == "ASSESSED"  # current, not stored
+    assert again["meta"]["idempotent_replay"] is True
+    assert len(rohan.get("/financing/applications").json()["data"]) == 1  # no second application
+    ledger.next_outcome["transfer"] = "SUBMIT_UNKNOWN"
+    send = transfer_body(prop["id"], rohan.session["user_id"], RECIPIENT_ID, 1)
+    assert rohan.post("/ansh/transfers", send, key="t-1").json()["data"]["state"] == "UNKNOWN"
+    ledger.hide_status = False
+    pending = rohan.post("/ansh/transfers", send, key="t-1").json()["data"]
+    assert pending["state"] == "UNKNOWN"  # a replay reads; it never resubmits or reconciles by itself
+    rohan.post(f"/ansh/transfers/{pending['operation_id']}/reconcile")
+    assert rohan.post("/ansh/transfers", send, key="t-1").json()["data"]["state"] == "COMMITTED_VALID"
+    assert len([c for c in ledger.calls if c == ("submit", "transfer")]) == 2  # the purchase + this one, once

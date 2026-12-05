@@ -35,11 +35,14 @@ def require_key(request: Request) -> str:
 
 
 def run_idempotent(request: Request, db: Session, scope: str, payload: dict,
-                   operation: Callable[[str], tuple[int, object]]) -> JSONResponse:
+                   operation: Callable[[str], tuple[int, object]],
+                   current: Callable[[dict], tuple[int, object]] | None = None) -> JSONResponse:
     """Run ``operation(key)`` at most once per (key, scope).
 
     ``operation`` returns (http_status, data). Business errors (4xx) are stored too,
     so a retry reports the same outcome. Unexpected failures (5xx) release the key.
+    ``current``: on a replay of a successful request, report the original operation's current
+    state (main's API contract) instead of the stored response. It never starts a new operation.
     """
     key = require_key(request)
     digest = request_hash(payload)
@@ -50,6 +53,11 @@ def run_idempotent(request: Request, db: Session, scope: str, payload: dict,
         if existing.completed_at is None:
             raise ApiError(409, "INVALID_OPERATION_STATE", "A request with this Idempotency-Key is still being processed.")
         body = json.loads(existing.response_body)
+        if current is not None and existing.response_status < 400 and isinstance(body.get("data"), dict):
+            status, data = current(body["data"])
+            body = envelope(request, data)
+            body["meta"]["idempotent_replay"] = True
+            return JSONResponse(status_code=status, content=body)
         body.setdefault("meta", {})["idempotent_replay"] = True
         return JSONResponse(status_code=existing.response_status, content=body)
 
