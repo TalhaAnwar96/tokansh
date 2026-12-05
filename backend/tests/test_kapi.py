@@ -192,3 +192,90 @@ def test_transfer_rules(api, ledger):
     done = aarav.post(f"/ansh/transfers/{pending['operation_id']}/reconcile").json()["data"]
     assert parse("transfers", "parseTransfer", done, buy)["state"] == "COMMITTED_VALID"
     assert len([c for c in ledger.calls if c == ("submit", "transfer")]) == 1  # never resubmitted
+
+
+# ---------------------------------------------------------------- marketplace and wallet
+
+def fund(client, minor):
+    r = client.post("/demo-wallet/fund", {"amount_minor": str(minor)})
+    assert r.status_code == 200, r.json()
+    return parse("demoFinance", "parseEntry", r.json()["data"])
+
+
+def test_offering_purchase_settles_after_commit(api, ledger):
+    ledger.hex_tx = True
+    meera, prop, _ = issued_property(api)
+    r = meera.post("/marketplace/offerings", {"property_id": prop["id"], "quantity": 1000})
+    assert r.status_code == 201, r.json()
+    offer = parse("marketplace", "parseOffering", r.json()["data"])
+    assert offer["sale_type"] == "PRIMARY" and offer["available_quantity"] == 1000 and offer["price_minor"] == "100000"
+    assert meera.post("/marketplace/offerings", {"property_id": prop["id"], "quantity": 1}).json()["error"]["code"] \
+        == "ACTIVE_OFFERING_EXISTS"
+    rohan = Client(api, "rohan")  # seeded with Rs 50 lakh of simulated cash
+    listed = parse("marketplace", "parseOfferings", rohan.get("/marketplace/offerings").json()["data"])
+    assert [o["id"] for o in listed] == [offer["id"]]
+    r = rohan.post("/marketplace/purchases", {"offering_id": offer["id"], "quantity": 100})
+    assert r.status_code == 200, r.json()
+    bought = parse("marketplace", "parsePurchase", r.json()["data"])
+    assert bought["state"] == "SETTLED" and bought["total_amount_minor"] == "10000000" and bought["transaction_id"]
+    wallet = parse("marketplace", "parseWalletBalance", rohan.get("/demo-wallet").json()["data"],
+                   "00000000-0000-4000-8000-000000000007")
+    assert wallet["balance_minor"] == "490000000" and wallet["reserved_minor"] == "0"
+    kinds = [parse("demoFinance", "parseEntry", e)["kind"] for e in rohan.get("/demo-wallet/activity").json()["data"]]
+    assert kinds[0] == "PURCHASE_DEBIT"
+    meera_kinds = [e["kind"] for e in meera.get("/demo-wallet/activity").json()["data"]]
+    assert meera_kinds == ["SALE_PROCEEDS"]
+    after = parse("marketplace", "parseOffering", meera.get(f"/marketplace/offerings/{offer['id']}").json()["data"])
+    assert (after["sold_quantity"], after["available_quantity"]) == (100, 900)
+    assert ledger.balance(prop["id"], "00000000-0000-4000-8000-000000000007") == (100, 0)
+    closed = meera.post(f"/marketplace/offerings/{offer['id']}/close").json()["data"]
+    assert parse("marketplace", "parseOffering", closed)["status"] == "CLOSED"
+
+
+def test_purchase_holds_cash_until_the_outcome_is_known(api, ledger):
+    ledger.hex_tx = True
+    meera, prop, _ = issued_property(api)
+    offer = meera.post("/marketplace/offerings", {"property_id": prop["id"], "quantity": 1000}).json()["data"]
+    rohan = Client(api, "rohan")
+    rohan.post("/demo-wallet/withdraw", {"amount_minor": "499000000"})  # leave Rs 10,000: 10 ANSH at Rs 1,000
+    assert rohan.post("/marketplace/purchases", {"offering_id": offer["id"], "quantity": 11}).json()["error"]["code"] \
+        == "INSUFFICIENT_AVAILABLE_CASH"
+    ledger.next_outcome["transfer"] = "SUBMIT_UNKNOWN"
+    r = rohan.post("/marketplace/purchases", {"offering_id": offer["id"], "quantity": 10})
+    pending = parse("marketplace", "parsePurchase", r.json()["data"])
+    assert r.status_code == 202 and pending["state"] == "UNKNOWN"
+    held = rohan.get("/demo-wallet").json()["data"]
+    assert (held["reserved_minor"], held["available_minor"]) == ("1000000", "0")
+    assert rohan.post("/demo-wallet/withdraw", {"amount_minor": "1"}).json()["error"]["code"] \
+        == "INSUFFICIENT_AVAILABLE_CASH"  # held for the unresolved purchase
+    ledger.hide_status = False
+    done = rohan.post(f"/marketplace/purchases/{pending['operation_id']}/reconcile").json()["data"]
+    assert parse("marketplace", "parsePurchase", done)["state"] == "SETTLED"
+    assert rohan.get("/demo-wallet").json()["data"]["balance_minor"] == "0"
+    again = rohan.get(f"/marketplace/purchases/{pending['operation_id']}").json()["data"]
+    assert again["state"] == "SETTLED" and [e["kind"] for e in rohan.get("/demo-wallet/activity").json()["data"]].count(
+        "PURCHASE_DEBIT") == 1  # settled exactly once
+
+
+def test_secondary_sale_and_wallet_actions(api, ledger):
+    ledger.hex_tx = True
+    meera, prop, _ = issued_property(api)
+    offer = meera.post("/marketplace/offerings", {"property_id": prop["id"], "quantity": 1000}).json()["data"]
+    rohan = Client(api, "rohan")
+    rohan.post("/marketplace/purchases", {"offering_id": offer["id"], "quantity": 200})
+    resale = rohan.post("/marketplace/offerings", {"property_id": prop["id"], "quantity": 150, "price_minor": "120000"})
+    second = parse("marketplace", "parseOffering", resale.json()["data"])
+    assert second["sale_type"] == "SECONDARY" and second["seller_name"] == "Rohan"
+    r = rohan.post("/ansh/transfers", transfer_body(prop["id"], "00000000-0000-4000-8000-000000000007", RECIPIENT_ID, 51))
+    assert r.json()["error"]["code"] == "INSUFFICIENT_BALANCE"  # 150 of 200 are on offer
+    priya = Client(api, "priya")
+    rp = priya.post("/marketplace/purchases", {"offering_id": second["id"], "quantity": 50})
+    assert rp.status_code == 200, rp.json()
+    bought = parse("marketplace", "parsePurchase", rp.json()["data"])
+    assert bought["state"] == "SETTLED" and bought["seller_id"] == "00000000-0000-4000-8000-000000000007"
+    assert ledger.balance(prop["id"], "00000000-0000-4000-8000-000000000007") == (150, 0)
+    entry = fund(priya, 12345)
+    assert entry["kind"] == "DEMO_FUNDS" and entry["amount_minor"] == "12345"
+    replay = priya.post("/demo-wallet/fund", {"amount_minor": "12345"}, key="same")
+    assert priya.post("/demo-wallet/fund", {"amount_minor": "12345"}, key="same").json()["data"] == replay.json()["data"]
+    assert Client(api, "axim-bank").get("/demo-wallet").status_code == 403

@@ -55,7 +55,7 @@ def _record(db, rec_id: str, user: m.User) -> m.MainOperation:
 
 
 def start(db, ledger, settings, user: m.User, command: TransferRequest, corr, *, cost_minor: int | None = None,
-          exclude_listing_id: str | None = None) -> m.MainOperation:
+          exclude_listing_id: str | None = None, seller_listing: m.MarketplaceListing | None = None) -> m.MainOperation:
     """Checks, then a TransferANSH through the executor. Shared with main's marketplace purchases."""
     if user.role not in (UserRole.INVESTOR, UserRole.ISSUER):
         raise ApiError(403, "INSUFFICIENT_PERMISSIONS", "Select an issuer or investor identity.")
@@ -68,7 +68,7 @@ def start(db, ledger, settings, user: m.User, command: TransferRequest, corr, *,
     iss = db.scalar(sa.select(m.AnshIssuance).filter_by(property_id=command.asset_id))
     if prop is None or iss is None or iss.issuance_status != IssuanceStatus.CONFIRMED:
         raise ApiError(409, "PROPERTY_NOT_ISSUED", "ANSH for this property has not been issued on DRUNIX.")
-    if command.kind == "ACQUISITION" and command.from_user_id != prop.issuer_id:
+    if command.kind == "ACQUISITION" and seller_listing is None and command.from_user_id != prop.issuer_id:
         raise ApiError(409, "INVALID_SELLER", "Acquisition must use the registered issuer inventory.")
     sender, recipient = db.get(m.User, command.from_user_id), db.get(m.User, command.to_user_id)
     if sender is None or recipient is None:
@@ -109,7 +109,7 @@ def create_transfer(command: TransferRequest, request: Request, db: DB, user: Us
                            {"operation_id": rec.id})
         return ledger_view.http_status(res["state"]), res
 
-    return run_idempotent(request, db, "POST /api/v1/ansh/transfers", {"user": user.id, **command.model_dump()}, op)
+    return run_idempotent(request, db, f"POST /api/v1/ansh/transfers by {user.id}", {"user": user.id, **command.model_dump()}, op)
 
 
 @router.get("/transfers/{operation_id}")

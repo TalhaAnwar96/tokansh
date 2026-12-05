@@ -115,7 +115,7 @@ def create_property(command: NewProperty, request: Request, db: DB, user: User):
         db.commit()
         return 201, view(db, prop)
 
-    return run_idempotent(request, db, "POST /api/v1/properties", {"user": user.id, **command.model_dump()}, op)
+    return run_idempotent(request, db, f"POST /api/v1/properties by {user.id}", {"user": user.id, **command.model_dump()}, op)
 
 
 @router.get("/properties")
@@ -210,7 +210,7 @@ def create_issuance(command: IssuanceRequest, request: Request, db: DB, user: Us
                            {"operation_id": ledger_op.id})
         return ledger_view.http_status(result["state"]), result
 
-    return run_idempotent(request, db, "POST /api/v1/ansh/issuances", {"user": user.id, **command.model_dump()}, op)
+    return run_idempotent(request, db, f"POST /api/v1/ansh/issuances by {user.id}", {"user": user.id, **command.model_dump()}, op)
 
 
 @router.get("/ansh/issuances/{operation_id}")
