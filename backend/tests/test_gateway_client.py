@@ -153,3 +153,16 @@ def test_full_supply_issuance_codes_map_to_api_codes():
     with pytest.raises(LedgerUnavailable) as e:
         client(lambda r: old).prepare("issuance", CMD)
     assert e.value.code == "LEDGER_FUNCTION_UNAVAILABLE"
+
+
+def test_gateway_host_must_be_loopback_or_explicitly_allowed():
+    def ok_(url, hosts=()):
+        return client(lambda r: ok({}), drunix_gateway_url=url, drunix_gateway_hosts=hosts).configured
+    assert ok_("http://127.0.0.1:8001")
+    assert not ok_("http://gateway:8001")  # a Docker service name needs explicit opt-in
+    assert ok_("http://gateway:8001", ("gateway",))  # Sai's Docker Compose network
+    assert ok_("https://gw.example.com", ("gw.example.com",))  # a remote gateway over TLS
+    assert not ok_("https://other.example.com", ("gw.example.com",))
+    for bad in ("http://gateway:8001/v1", "http://user@gateway:8001", "http://gateway:8001?x=1", "ftp://gateway:8001",
+                "http://gateway:99999"):
+        assert not ok_(bad, ("gateway",)), bad

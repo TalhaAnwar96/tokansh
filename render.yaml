@@ -23,5 +23,13 @@ services:
         value: https://.*\.vercel\.app
       - key: MAX_LTV_BPS
         value: "6000"
+      - key: DRUNIX_GATEWAY_URL
+        sync: false            # set once a reachable gateway exists, e.g. https://<sai-gateway-host>
+      - key: DRUNIX_GATEWAY_ALLOWED_HOSTS
+        sync: false            # that host name, e.g. <sai-gateway-host>
+      - key: TOKANSH_GATEWAY_SECRET
+        sync: false            # same 64-hex secrets as the gateway; never committed
+      - key: TOKANSH_OPERATOR_SECRET
+        sync: false
       - key: DATABASE_URL
         sync: false            # postgresql://... from Neon or Render Postgres; keeps data across restarts

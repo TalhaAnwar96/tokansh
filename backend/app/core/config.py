@@ -25,6 +25,9 @@ class Settings:
     # Private TokANSH Go gateway (gateway/, see gateway/TRANSACTIONS.md). Loopback only.
     # Empty = not configured: every ledger operation fails safely.
     drunix_gateway_url: str = ""
+    # Gateway hosts allowed besides loopback (explicit opt-in), e.g. "gateway" for a Docker Compose
+    # service or a remote host served over https. Empty = loopback only.
+    drunix_gateway_hosts: tuple[str, ...] = ()
     # Two distinct random 32-byte secrets (64 hex chars) shared with the gateway process.
     tokansh_gateway_secret: str = ""
     tokansh_operator_secret: str = ""
@@ -49,6 +52,8 @@ class Settings:
             cors_origins=[o.strip() for o in origins.split(",") if o.strip()],
             cors_origin_regex=os.environ.get("CORS_ORIGIN_REGEX") or None,
             drunix_gateway_url=os.environ.get("DRUNIX_GATEWAY_URL", "").rstrip("/"),
+            drunix_gateway_hosts=tuple(h.strip().lower() for h in os.environ.get("DRUNIX_GATEWAY_ALLOWED_HOSTS", "").split(",")
+                                       if h.strip()),
             tokansh_gateway_secret=os.environ.get("TOKANSH_GATEWAY_SECRET", ""),
             tokansh_operator_secret=os.environ.get("TOKANSH_OPERATOR_SECRET", ""),
             drunix_signer=os.environ.get("DRUNIX_SIGNER", ""),

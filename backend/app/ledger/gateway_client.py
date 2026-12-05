@@ -26,6 +26,8 @@ from app.ledger.port import (FUNCTIONS, CommitStatus, LedgerOutcomeUnknown, Ledg
 log = logging.getLogger("tokansh.ledger")
 
 LOOPBACK = re.compile(r"http://(?:127\.0\.0\.1|\[::1\]):([0-9]{1,5})/?")
+# Any other gateway: scheme, a bare host name and an optional port only (no path, credentials or query).
+NAMED = re.compile(r"(https?)://([a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?)(?::([0-9]{1,5}))?/?")
 SECRET = re.compile(r"[0-9a-fA-F]{64}")
 MAX_BODY = 2 << 20
 
@@ -72,11 +74,16 @@ class GatewayLedgerClient:
     # ------------------------------------------------------------ configuration
     def _config_problem(self) -> str | None:
         s = self.settings
-        m = LOOPBACK.fullmatch(s.drunix_gateway_url or "")
         if not s.drunix_gateway_url:
             return "DRUNIX gateway is not configured (DRUNIX_GATEWAY_URL is empty)."
-        if m is None or not 1 <= int(m[1]) <= 65535:
-            return "DRUNIX_GATEWAY_URL must be a loopback address such as http://127.0.0.1:8001."
+        m = LOOPBACK.fullmatch(s.drunix_gateway_url)
+        named = NAMED.fullmatch(s.drunix_gateway_url.lower()) if m is None else None
+        if m is not None:
+            if not 1 <= int(m[1]) <= 65535:
+                return "DRUNIX_GATEWAY_URL has an invalid port."
+        elif named is None or named[2] not in s.drunix_gateway_hosts or (named[3] and not 1 <= int(named[3]) <= 65535):
+            return ("DRUNIX_GATEWAY_URL must be loopback (http://127.0.0.1:8001) or a host listed in "
+                    "DRUNIX_GATEWAY_ALLOWED_HOSTS, e.g. http://gateway:8001 or https://gateway.example.com.")
         if not SECRET.fullmatch(s.tokansh_gateway_secret or "") or not SECRET.fullmatch(s.tokansh_operator_secret or ""):
             return "TOKANSH_GATEWAY_SECRET and TOKANSH_OPERATOR_SECRET must be 64 hex characters."
         if s.tokansh_gateway_secret.lower() == s.tokansh_operator_secret.lower():
