@@ -164,6 +164,39 @@ def _register_on_ledger(db: Session, ledger: LedgerPort, settings: Settings, pro
         context={"approved_property_ref": property_ref(prop), "property_id": prop.id}, correlation_id=corr)
 
 
+def approve_and_register(db: Session, ledger: LedgerPort, settings: Settings, prop: m.Property, user: m.User, *,
+                         supply: int | None = None, unit: int | None = None, notes: str | None = None,
+                         corr: str | None = None) -> m.LedgerOperation:
+    """Approve off-chain (approved supply defaults to the proposal), then register on DRUNIX.
+
+    Used by the approve route and by scripts/register_property.py (main's operator step).
+    """
+    if prop.approval_status not in (PropertyStatus.SUBMITTED, PropertyStatus.UNDER_REVIEW):
+        raise invalid_state("Only submitted properties can be approved.", status=prop.approval_status.value)
+    supply = supply or prop.proposed_supply
+    unit = unit or prop.proposed_issue_price_minor
+    previous = prop.approval_status
+    prop.approval_status = PropertyStatus.UNDER_REVIEW
+    db.flush()
+    db.add(m.PropertyReview(property_id=prop.id, reviewer_id=user.id, decision=ReviewDecision.APPROVED,
+                            approved_supply=supply, notes=notes))
+    prop.approval_status = PropertyStatus.APPROVED
+    prop.verification_status = VerificationStatus.VERIFIED
+    prop.approved_supply = supply
+    db.add(m.PropertyValuation(property_id=prop.id, purpose=ValuationPurpose.COLLATERAL,
+                               property_value_minor=unit * supply, unit_value_minor=unit,
+                               currency=prop.valuation_currency, approved_by=user.id, is_simulated=True,
+                               valuation_source="Approved collateral value (synthetic, set at approval)",
+                               observed_at=utcnow()))
+    audit(db, entity_type="property", entity_id=prop.id, operation_type="PROPERTY_APPROVED", actor_id=user.id,
+          previous_state=previous, new_state=PropertyStatus.APPROVED, correlation_id=corr,
+          detail={"approved_supply": supply, "notes": notes})
+    asset_event(db, event_type="PROPERTY_APPROVED", source=EventSource.APPLICATION, property_id=prop.id,
+                actor_id=user.id, description=f"Approved off-chain with a supply constraint of {supply:,} ANSH.")
+    db.commit()
+    return _register_on_ledger(db, ledger, settings, prop, corr)
+
+
 # ---------------------------------------------------------------- routes
 
 @router.get("")
@@ -268,31 +301,9 @@ def approve_property(property_id: str, body: ApproveIn, request: Request, db: Se
 
     def op(_key: str):
         prop = get_or_404(db, m.Property, property_id, "Property")
-        if prop.approval_status not in (PropertyStatus.SUBMITTED, PropertyStatus.UNDER_REVIEW):
-            raise invalid_state("Only submitted properties can be approved.", status=prop.approval_status.value)
-        supply = body.approved_supply or prop.proposed_supply
-        unit = to_minor(body.collateral_unit_value, "collateral_unit_value") if body.collateral_unit_value \
-            else prop.proposed_issue_price_minor
-        previous = prop.approval_status
-        prop.approval_status = PropertyStatus.UNDER_REVIEW
-        db.flush()
-        db.add(m.PropertyReview(property_id=prop.id, reviewer_id=user.id, decision=ReviewDecision.APPROVED,
-                                approved_supply=supply, notes=body.notes))
-        prop.approval_status = PropertyStatus.APPROVED
-        prop.verification_status = VerificationStatus.VERIFIED
-        prop.approved_supply = supply
-        db.add(m.PropertyValuation(property_id=prop.id, purpose=ValuationPurpose.COLLATERAL,
-                                   property_value_minor=unit * supply, unit_value_minor=unit,
-                                   currency=prop.valuation_currency, approved_by=user.id, is_simulated=True,
-                                   valuation_source="Approved collateral value (synthetic, set at approval)",
-                                   observed_at=utcnow()))
-        audit(db, entity_type="property", entity_id=prop.id, operation_type="PROPERTY_APPROVED", actor_id=user.id,
-              previous_state=previous, new_state=PropertyStatus.APPROVED, correlation_id=correlation_id(request),
-              detail={"approved_supply": supply, "notes": body.notes})
-        asset_event(db, event_type="PROPERTY_APPROVED", source=EventSource.APPLICATION, property_id=prop.id,
-                    actor_id=user.id, description=f"Approved off-chain with a supply constraint of {supply:,} ANSH.")
-        db.commit()
-        reg = _register_on_ledger(db, ledger, settings, prop, correlation_id(request))
+        unit = to_minor(body.collateral_unit_value, "collateral_unit_value") if body.collateral_unit_value else None
+        reg = approve_and_register(db, ledger, settings, prop, user, supply=body.approved_supply, unit=unit,
+                                   notes=body.notes, corr=correlation_id(request))
         data = view(db, prop, detail=True)
         # Approval itself succeeded; registration may still be pending or failed and can be retried.
         return (200 if reg.status == OperationStatus.COMMITTED else 202), data

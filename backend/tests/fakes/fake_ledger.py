@@ -47,6 +47,13 @@ class FakeLedger:
     def health(self):
         return {"status": "CONNECTED" if self.available else "UNAVAILABLE", "detail": "TEST-ONLY fake ledger"}
 
+    def get_issuance_state(self, property_id):
+        self._guard()
+        p = self.properties.get(property_id)
+        if p is None:
+            return None
+        return {"approved_supply": p["supply"], "issued": p["issued"], "remaining": p["supply"] - p["issued"]}
+
     def get_position(self, property_id, holder_id):
         self._guard()
         owned, pledged = self.balance(property_id, holder_id)

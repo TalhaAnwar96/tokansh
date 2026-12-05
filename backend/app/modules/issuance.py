@@ -79,6 +79,61 @@ def _failed(db: Session, op: m.LedgerOperation) -> None:
 executor.register(OperationType.ANSH_ISSUANCE, committed=_committed, failed=_failed)
 
 
+def start_issuance(db: Session, ledger: LedgerPort, settings: Settings, prop: m.Property, user: m.User,
+                   quantity: int, price: int, currency: str, corr: str | None) -> tuple[m.AnshIssuance, m.LedgerOperation]:
+    """Checks (approved, registered, full supply, registered price, one issuance) then IssueANSH via the executor.
+
+    Used by POST /api/core/v1/ansh/issuances and by main's POST /api/v1/ansh/issuances.
+    """
+    if prop.approval_status != PropertyStatus.APPROVED:
+        raise ApiError(409, "PROPERTY_NOT_APPROVED", "ANSH can be issued only against an approved property.")
+    if not prop.approved_property_ref:
+        raise ApiError(409, "PROPERTY_NOT_APPROVED",
+                       "The approved property is not yet registered on DRUNIX; registration must commit first.")
+    if quantity > prop.approved_supply:
+        raise ApiError(409, "ISSUANCE_LIMIT_EXCEEDED", "Requested issuance exceeds the approved supply.",
+                       {"requested_quantity": quantity, "approved_supply": prop.approved_supply})
+    if quantity != prop.approved_supply:  # chaincode policy ONE_TIME_FULL_SUPPLY_ISSUANCE
+        raise ApiError(422, "INITIAL_ISSUANCE_MUST_MATCH_APPROVED_SUPPLY",
+                       "ANSH is issued once, for the full approved supply.",
+                       {"requested_quantity": quantity, "approved_supply": prop.approved_supply})
+    if price != prop.proposed_issue_price_minor:  # the registered price is immutable on DRUNIX
+        raise ApiError(422, "INVALID_REQUEST", "Issue price must equal the registered issue price.",
+                       {"registered_issue_price": from_minor(prop.proposed_issue_price_minor)})
+    iss = db.scalar(sa.select(m.AnshIssuance).filter_by(property_id=prop.id))
+    if iss is not None:
+        if iss.issuance_status == IssuanceStatus.CONFIRMED:
+            raise ApiError(409, "ISSUANCE_ALREADY_COMPLETED",
+                           "This property's ANSH has already been issued (one issuance per property).",
+                           {"issued_quantity": iss.issued_quantity})
+        if iss.issuance_status != IssuanceStatus.FAILED:
+            raise ApiError(409, "RECONCILIATION_REQUIRED",
+                           "A previous issuance outcome is unresolved. Reconcile it instead of resubmitting.",
+                           {"issuance_id": iss.id, "operation_id": iss.ledger_operation_id})
+        iss.requested_quantity, iss.issue_price_minor = quantity, price
+    else:
+        iss = m.AnshIssuance(property_id=prop.id, approved_property_ref=prop.approved_property_ref,
+                             ansh_asset_id=f"ANSH-{prop.id}", issuer_id=prop.issuer_id,
+                             approved_supply=prop.approved_supply, requested_quantity=quantity,
+                             issue_price_minor=price, currency=currency)
+        db.add(iss)
+    iss.issuance_status = IssuanceStatus.SUBMITTED
+    db.flush()
+    audit(db, entity_type="issuance", entity_id=iss.id, operation_type="ANSH_ISSUANCE_REQUESTED", actor_id=user.id,
+          new_state=IssuanceStatus.SUBMITTED, correlation_id=corr,
+          detail={"quantity": quantity, "issue_price": from_minor(price)})
+    issuer = db.get(m.User, prop.issuer_id)
+    ledger_op = executor.submit_operation(
+        db, ledger, settings, op_type=OperationType.ANSH_ISSUANCE, entity_type="issuance", entity_id=iss.id,
+        command=lambda op_id: {"command_version": 1, "operation_id": op_id, "property_id": prop.id,
+                               "quantity": quantity},
+        context={"issuance_id": iss.id, "deltas": [delta(issuer.id, owned=quantity)]},
+        correlation_id=corr)
+    iss.ledger_operation_id = ledger_op.id
+    db.commit()
+    return iss, ledger_op
+
+
 @router.get("")
 def list_issuances(request: Request, property_id: str | None = None, page: int = 1, page_size: int = 20,
                    db: Session = Depends(get_db), user: m.User = Depends(current_user)):
@@ -98,53 +153,9 @@ def create_issuance(body: IssuanceIn, request: Request, db: Session = Depends(ge
         prop = get_or_404(db, m.Property, body.property_id, "Property")
         if user.role == UserRole.ISSUER and prop.issuer_id != user.id:
             raise forbidden("Only the property's issuer can issue its ANSH.")
-        if prop.approval_status != PropertyStatus.APPROVED:
-            raise ApiError(409, "PROPERTY_NOT_APPROVED", "ANSH can be issued only against an approved property.")
-        if not prop.approved_property_ref:
-            raise ApiError(409, "PROPERTY_NOT_APPROVED",
-                           "The approved property is not yet registered on DRUNIX; registration must commit first.")
-        if body.quantity > prop.approved_supply:
-            raise ApiError(409, "ISSUANCE_LIMIT_EXCEEDED", "Requested issuance exceeds the approved supply.",
-                           {"requested_quantity": body.quantity, "approved_supply": prop.approved_supply})
-        if body.quantity != prop.approved_supply:  # chaincode policy ONE_TIME_FULL_SUPPLY_ISSUANCE
-            raise ApiError(422, "INITIAL_ISSUANCE_MUST_MATCH_APPROVED_SUPPLY",
-                           "ANSH is issued once, for the full approved supply.",
-                           {"requested_quantity": body.quantity, "approved_supply": prop.approved_supply})
         price = to_minor(body.issue_price, "issue_price") if body.issue_price else prop.proposed_issue_price_minor
-        if price != prop.proposed_issue_price_minor:  # the registered price is immutable on DRUNIX
-            raise ApiError(422, "INVALID_REQUEST", "Issue price must equal the registered issue price.",
-                           {"registered_issue_price": from_minor(prop.proposed_issue_price_minor)})
-        iss = db.scalar(sa.select(m.AnshIssuance).filter_by(property_id=prop.id))
-        if iss is not None:
-            if iss.issuance_status == IssuanceStatus.CONFIRMED:
-                raise ApiError(409, "ISSUANCE_ALREADY_COMPLETED",
-                               "This property's ANSH has already been issued (one issuance per property).",
-                               {"issued_quantity": iss.issued_quantity})
-            if iss.issuance_status != IssuanceStatus.FAILED:
-                raise ApiError(409, "RECONCILIATION_REQUIRED",
-                               "A previous issuance outcome is unresolved. Reconcile it instead of resubmitting.",
-                               {"issuance_id": iss.id, "operation_id": iss.ledger_operation_id})
-            iss.requested_quantity, iss.issue_price_minor = body.quantity, price
-        else:
-            iss = m.AnshIssuance(property_id=prop.id, approved_property_ref=prop.approved_property_ref,
-                                 ansh_asset_id=f"ANSH-{prop.id}", issuer_id=prop.issuer_id,
-                                 approved_supply=prop.approved_supply, requested_quantity=body.quantity,
-                                 issue_price_minor=price, currency=body.currency)
-            db.add(iss)
-        iss.issuance_status = IssuanceStatus.SUBMITTED
-        db.flush()
-        audit(db, entity_type="issuance", entity_id=iss.id, operation_type="ANSH_ISSUANCE_REQUESTED", actor_id=user.id,
-              new_state=IssuanceStatus.SUBMITTED, correlation_id=correlation_id(request),
-              detail={"quantity": body.quantity, "issue_price": from_minor(price)})
-        issuer = db.get(m.User, prop.issuer_id)
-        ledger_op = executor.submit_operation(
-            db, ledger, settings, op_type=OperationType.ANSH_ISSUANCE, entity_type="issuance", entity_id=iss.id,
-            command=lambda op_id: {"command_version": 1, "operation_id": op_id, "property_id": prop.id,
-                                   "quantity": body.quantity},
-            context={"issuance_id": iss.id, "deltas": [delta(issuer.id, owned=body.quantity)]},
-            correlation_id=correlation_id(request))
-        iss.ledger_operation_id = ledger_op.id
-        db.commit()
+        iss, ledger_op = start_issuance(db, ledger, settings, prop, user, body.quantity, price, body.currency,
+                                        correlation_id(request))
         return executor.outcome(ledger_op, view(db, iss), created=True)
 
     return run_idempotent(request, db, "POST /ansh/issuances", {"user": user.id, **body.model_dump()}, op)

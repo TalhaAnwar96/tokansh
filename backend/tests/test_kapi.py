@@ -31,3 +31,107 @@ def test_system_status_in_main_shape(api):
     data = api.get(f"{V1}/system/status").json()["data"]
     status = parse("systemStatus", "parseSystemStatus", data)
     assert {c["name"] for c in status["components"]} >= {"FastAPI", "Go gateway"}
+
+
+# ---------------------------------------------------------------- properties and issuance
+
+MEERA_ID = "00000000-0000-4000-8000-000000000006"
+OAK = {"name": "Silver Oak Residential Plot", "location": "Wagholi, Pune", "category": "Residential plot",
+       "valuation": "6000000", "proposed_supply": 6000, "currency": "INR", "size": "2,400 sq. ft.",
+       "risk_profile": "Vacant land; no rental income assumption."}
+
+
+class Client:
+    """Signed-in caller of main's API with a fresh Idempotency-Key per write."""
+
+    def __init__(self, api, username):
+        self.api, self.session = api, login(api, username)
+        self.auth = {"Authorization": "Bearer " + self.session["access_token"]}
+        self.n = 0
+
+    def get(self, path, **params):
+        return self.api.get(V1 + path, headers=self.auth, params=params)
+
+    def post(self, path, body=None, key=None):
+        self.n += 1
+        return self.api.post(V1 + path, json=body or {}, headers={**self.auth, "Idempotency-Key": key or f"k{self.n}"})
+
+
+def register(api, property_id):
+    """The operator step (scripts/register_property.py) against the test-only ledger."""
+    from sqlalchemy.orm import Session
+    from app.db import models as m
+    from app.db.enums import PropertyStatus, UserRole
+    from app.modules.properties import approve_and_register
+    with Session(api.app.state.engine) as db:
+        prop = db.get(m.Property, property_id)
+        prop.approval_status = PropertyStatus.SUBMITTED
+        db.commit()
+        admin = db.query(m.User).filter_by(role=UserRole.ADMIN).first()
+        return approve_and_register(db, api.app.state.ledger, api.app.state.settings, prop, admin).status.value
+
+
+def issued_property(api, owner="meera", body=OAK):
+    c = Client(api, owner)
+    prop = c.post("/properties", body).json()["data"]
+    assert register(api, prop["id"]) == "COMMITTED"
+    r = c.post("/ansh/issuances", {"property_id": prop["id"], "quantity": prop["proposed_supply"],
+                                   "issue_price_minor": "100000", "currency": "INR"})
+    assert r.status_code == 200, r.json()
+    return c, prop, r.json()["data"]
+
+
+def test_property_create_list_and_registration(api, ledger):
+    meera = Client(api, "meera")
+    r = meera.post("/properties", OAK, key="p1")
+    assert r.status_code == 201
+    prop = parse("properties", "parseProperty", r.json()["data"])
+    assert prop["issuer_id"] == MEERA_ID and prop["ansh_symbol"] == "ANSH-OAK" and prop["unit_price"] == "1000.00"
+    assert prop["ledger_registration_status"] == "NOT_REGISTERED" and prop["approved_supply"] == 0
+    assert meera.post("/properties", OAK, key="p1").json()["data"]["id"] == prop["id"]  # replay, not a duplicate
+    page = parse("properties", "parsePropertyPage", meera.get("/properties").json()["data"])
+    assert [p["id"] for p in page] == [prop["id"]]
+    assert register(api, prop["id"]) == "COMMITTED"
+    reg = parse("properties", "parseProperty", meera.get(f"/properties/{prop['id']}").json()["data"])
+    assert reg["ledger_registration_status"] == "REGISTERED" and reg["approved_supply"] == 6000
+    assert reg["ledger_transaction_id"].startswith("TEST-ONLY-")
+    state = meera.get(f"/properties/{prop['id']}/issuance-state").json()["data"]
+    parse("properties", "parsePropertyIssuanceState", state, prop["id"])
+    assert (state["issued_supply"], state["remaining_supply"]) == (0, 6000)
+    assert Client(api, "aarav").get(f"/properties/{prop['id']}/issuance-state").status_code == 403
+
+
+def test_issuance_full_supply_with_commit_evidence(api, ledger):
+    meera, prop, result = issued_property(api)
+    issuance = parse("properties", "parseIssuance", result)
+    assert issuance["state"] == "COMMITTED_VALID" and issuance["ownership_confirmed"] is True
+    assert issuance["commit"]["successful"] is True and issuance["commit"]["transaction_id"] == issuance["transaction_id"]
+    assert ledger.balance(prop["id"], MEERA_ID) == (6000, 0)
+    status = meera.get(f"/ansh/issuances/{issuance['operation_id']}/status").json()["data"]
+    assert parse("properties", "parseIssuance", status, issuance["operation_id"])["state"] == "COMMITTED_VALID"
+    again = meera.post(f"/ansh/issuances/{issuance['operation_id']}/reconcile").json()["data"]
+    assert again["state"] == "COMMITTED_VALID"  # reconcile of a final outcome just reports it
+    state = meera.get(f"/properties/{prop['id']}/issuance-state").json()["data"]
+    assert (state["issued_supply"], state["remaining_supply"], state["state"]) == (6000, 0, "ISSUED")
+
+
+def test_issuance_rules(api, ledger):
+    meera = Client(api, "meera")
+    prop = meera.post("/properties", OAK).json()["data"]
+    body = {"property_id": prop["id"], "quantity": 6000, "issue_price_minor": "100000", "currency": "INR"}
+    assert meera.post("/ansh/issuances", body).json()["error"]["code"] == "PROPERTY_NOT_APPROVED"
+    register(api, prop["id"])
+    assert Client(api, "aarav").post("/ansh/issuances", body).status_code == 403  # not the issuer
+    r = meera.post("/ansh/issuances", {**body, "quantity": 5999})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "INCONSISTENT_ISSUANCE_ECONOMICS"
+    ledger.next_outcome["issuance"] = "SUBMIT_UNKNOWN"
+    r = meera.post("/ansh/issuances", body)
+    assert r.status_code == 202
+    pending = parse("properties", "parseIssuance", r.json()["data"])
+    assert pending["state"] == "UNKNOWN" and pending["ownership_confirmed"] is False
+    still = meera.post(f"/ansh/issuances/{pending['operation_id']}/reconcile").json()["data"]
+    assert parse("properties", "parseIssuance", still)["state"] == "UNKNOWN"  # DRUNIX cannot tell yet
+    ledger.hide_status = False  # the commit status becomes readable
+    done = meera.post(f"/ansh/issuances/{pending['operation_id']}/reconcile").json()["data"]
+    assert parse("properties", "parseIssuance", done)["state"] == "COMMITTED_VALID"
+    assert len([c for c in ledger.calls if c == ("submit", "issuance")]) == 1  # reconciled, never resubmitted

@@ -44,10 +44,10 @@ supply) and runs the normal DRUNIX registration through the executor.
 
 | Main endpoint | Built on | Status |
 |---|---|---|
-| POST /auth/login, GET /auth/me, POST /auth/logout | core/auth session store | TODO |
-| GET /api/v1/system/status | already compatible | check |
-| GET/POST /properties, GET /properties/{id}, GET /properties/{id}/issuance-state | properties | TODO |
-| POST /ansh/issuances, GET …/{id}[/status], POST …/{id}/reconcile | issuance + executor | TODO |
+| POST /auth/login, GET /auth/me, POST /auth/logout | core/auth session store | DONE |
+| GET /api/v1/system/status | ledger health | DONE |
+| GET/POST /properties, GET /properties/{id}, GET /properties/{id}/issuance-state | properties | DONE |
+| POST /ansh/issuances, GET …/{id}[/status], POST …/{id}/reconcile | issuance + executor | DONE |
 | POST /ansh/transfers, GET …/{id}[/status], POST …/{id}/reconcile, GET /ansh/balances/{p}/{h} | transfers + executor | TODO |
 | /demo-wallet, /demo-wallet/activity, /demo-wallet/{action} | wallet | TODO |
 | /marketplace/offerings (+ /{id}, /{id}/close), /marketplace/purchases (+ /{id}, /reconcile) | listings + orders | TODO |

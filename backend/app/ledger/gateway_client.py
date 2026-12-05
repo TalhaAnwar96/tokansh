@@ -199,6 +199,23 @@ class GatewayLedgerClient:
             raise LedgerUnavailable(f"DRUNIX balance read failed (HTTP {status} {code}).".strip())
         return {"owned": b["quantity"], "pledged": 0}
 
+    def get_issuance_state(self, property_id: str) -> dict[str, int] | None:
+        """GetIssuanceState through the gateway; None when the property is not registered on DRUNIX."""
+        self._require()
+        try:
+            status, frame = self._call("GET", f"issuance-state/{property_id}")
+        except (httpx.HTTPError, ValueError) as exc:
+            raise LedgerUnavailable(f"DRUNIX issuance-state read failed ({type(exc).__name__}).") from exc
+        if status == 404:
+            return None
+        s = frame.get("data") if status == 200 else None
+        keys = ("approved_supply", "cumulative_issued_supply", "remaining_issuance_capacity")
+        if (not isinstance(s, dict) or s.get("property_id") != property_id
+                or any(type(s.get(k)) is not int or s[k] < 0 for k in keys)):
+            raise LedgerUnavailable(f"DRUNIX issuance-state read failed (HTTP {status}).")
+        return {"approved_supply": s["approved_supply"], "issued": s["cumulative_issued_supply"],
+                "remaining": s["remaining_issuance_capacity"]}
+
     def health(self) -> dict[str, Any]:
         problem = self._config_problem()
         if problem:

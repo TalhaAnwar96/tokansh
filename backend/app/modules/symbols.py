@@ -20,8 +20,8 @@ def suggested(name: str) -> str:
     return ("-".join(normalized.split()[:2]) or "PROPERTY")[:24]
 
 
-def allocate(db: Session, name: str) -> str:
-    base = re.sub(r"[^A-Z0-9-]", "-", suggested(name)).strip("-")[:24] or "PROPERTY"
+def allocate(db: Session, name: str, requested: str | None = None) -> str:
+    base = re.sub(r"[^A-Z0-9-]", "-", (requested or suggested(name)).upper()).strip("-")[:24] or "PROPERTY"
     used = set(db.scalars(sa.select(m.Property.friendly_symbol).where(m.Property.friendly_symbol.is_not(None))))
     candidate, n = base, 2
     while candidate in used:
