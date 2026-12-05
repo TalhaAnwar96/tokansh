@@ -30,7 +30,7 @@ from app.modules import lenders, wallet
 from app.modules.common import get_or_404, identity, user_brief
 from app.modules.ledger_reads import check_available, ledger_position
 
-router = APIRouter(prefix="/api/v1", tags=["Collateral and financing"])
+router = APIRouter(prefix="/api/core/v1", tags=["Collateral and financing"])
 LENDER_SIM = EventSource.LENDER_SIMULATOR
 
 

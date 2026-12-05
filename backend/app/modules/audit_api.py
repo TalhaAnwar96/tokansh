@@ -15,7 +15,7 @@ from app.ledger import executor
 from app.ledger.port import LedgerOutcomeUnknown, LedgerPort, LedgerUnavailable
 from app.modules.common import get_or_404, user_brief
 
-router = APIRouter(prefix="/api/v1", tags=["Audit and ledger"])
+router = APIRouter(prefix="/api/core/v1", tags=["Audit and ledger"])
 
 
 def audit_view(db: Session, e: m.AuditEvent) -> dict:

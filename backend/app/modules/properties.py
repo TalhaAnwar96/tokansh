@@ -28,7 +28,7 @@ from app.ledger.port import LedgerPort
 from app.modules import symbols
 from app.modules.common import get_or_404, property_ref, user_brief
 
-router = APIRouter(prefix="/api/v1/properties", tags=["Property registry"])
+router = APIRouter(prefix="/api/core/v1/properties", tags=["Property registry"])
 REVIEWERS = (UserRole.ADMIN, UserRole.ISSUER)
 
 

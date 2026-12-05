@@ -76,7 +76,7 @@ class CashIn(BaseModel):
     amount: Amount
 
 
-router = APIRouter(prefix="/api/v1/wallet", tags=["Demo wallet (simulated)"])
+router = APIRouter(prefix="/api/core/v1/wallet", tags=["Demo wallet (simulated)"])
 
 
 @router.get("")

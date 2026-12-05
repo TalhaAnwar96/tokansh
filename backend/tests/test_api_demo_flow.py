@@ -5,10 +5,10 @@ rules; it is NOT evidence of DRUNIX integration (API_CONTRACTS section 13).
 """
 from datetime import date
 
-from scripts.seed_demo import sid
+from scripts.seed_demo import sid, user_id
 
-P = "/api/v1"
-AARAV, MEERA = sid("user:aarav"), sid("user:meera")
+P = "/api/core/v1"
+AARAV, MEERA = user_id("aarav"), user_id("meera")
 TECHPARK = {"name": "TechPark One", "property_type": "COMMERCIAL_OFFICE", "address": "Demo Address, Whitefield",
             "city": "Bengaluru", "country": "India", "valuation": "1000000000.00", "proposed_supply": 100000,
             "issue_price": "10000.00", "currency": "INR"}
@@ -44,7 +44,7 @@ def buy(people, listing, qty=500, outcome="SUCCESS"):
 
 
 def holding(people, who="aarav"):
-    pf = data(people[who].get(f"{P}/portfolios/{sid('user:' + who)}"), 200)
+    pf = data(people[who].get(f"{P}/portfolios/{user_id(who)}"), 200)
     return pf["ansh"][0] if pf["ansh"] else None
 
 

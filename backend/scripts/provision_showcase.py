@@ -30,7 +30,7 @@ OPEN_OFFERING = 1000  # ANSH left on each listing for live demo purchases
 
 class Api:
     def __init__(self, base: str, username: str):
-        self.base = base.rstrip("/") + "/api/v1"
+        self.base = base.rstrip("/") + "/api/core/v1"
         self.token = None
         self.token = self.call("POST", "/auth/login", {"username": username, "password": "showcase"})["access_token"]
 

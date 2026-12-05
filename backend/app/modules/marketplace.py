@@ -31,7 +31,7 @@ from app.modules import symbols, wallet
 from app.modules.common import get_or_404, identity, user_brief
 from app.modules.ledger_reads import check_available, ledger_position
 
-router = APIRouter(prefix="/api/v1", tags=["Marketplace and payments"])
+router = APIRouter(prefix="/api/core/v1", tags=["Marketplace and payments"])
 OPEN_LISTING = (ListingStatus.ACTIVE, ListingStatus.PARTIALLY_FILLED)
 
 

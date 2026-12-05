@@ -50,7 +50,7 @@ def ready(db: Session = Depends(get_db), ledger: LedgerPort = Depends(get_ledger
                                  "drunix_gateway": ledger_health["status"]})
 
 
-@router.get("/api/v1/system/status")
+@router.get("/api/core/v1/system/status")
 def system_status(request: Request, db: Session = Depends(get_db), ledger: LedgerPort = Depends(get_ledger)):
     lh = ledger.health()
     last = db.scalar(sa.select(m.LedgerOperation).order_by(m.LedgerOperation.created_at.desc()).limit(1))
@@ -70,7 +70,7 @@ def system_status(request: Request, db: Session = Depends(get_db), ledger: Ledge
                               "unresolved_ledger_operations": pending})
 
 
-@router.get("/api/v1/system/configuration")
+@router.get("/api/core/v1/system/configuration")
 def configuration(request: Request, settings: Settings = Depends(get_settings), ledger: LedgerPort = Depends(get_ledger)):
     return envelope(request, {"app_env": settings.app_env, "drunix_channel": settings.drunix_channel,
                               "drunix_chaincode": settings.drunix_chaincode,
@@ -85,19 +85,19 @@ def user_view(u: m.User) -> dict:
             "role": u.role.value, "status": u.status.value}
 
 
-@router.get("/api/v1/users")
+@router.get("/api/core/v1/users")
 def list_users(request: Request, db: Session = Depends(get_db)):
     """Public list so the demo sign-in screen can choose an account. Not authentication."""
     users = db.scalars(sa.select(m.User).where(m.User.status == UserStatus.ACTIVE).order_by(m.User.full_name)).all()
     return envelope(request, {"items": [user_view(u) for u in users]})
 
 
-@router.get("/api/v1/users/{user_id}")
+@router.get("/api/core/v1/users/{user_id}")
 def get_user(user_id: str, request: Request, db: Session = Depends(get_db)):
     return envelope(request, user_view(get_or_404(db, m.User, user_id, "User")))
 
 
-@router.get("/api/v1/roles")
+@router.get("/api/core/v1/roles")
 def roles(request: Request):
     return envelope(request, {"items": [{"role": r.value, "description": d} for r, d in ROLE_INFO.items()]})
 
@@ -105,7 +105,7 @@ def roles(request: Request):
 
 
 
-@router.get("/api/v1/dashboard/summary")
+@router.get("/api/core/v1/dashboard/summary")
 def dashboard(request: Request, db: Session = Depends(get_db), user: m.User = Depends(current_user)):
     count = lambda model, *where: db.scalar(sa.select(sa.func.count()).select_from(model).where(*where))  # noqa: E731
     issued = db.scalar(sa.select(sa.func.coalesce(sa.func.sum(m.AnshIssuance.issued_quantity), 0))

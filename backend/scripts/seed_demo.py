@@ -39,6 +39,21 @@ def sid(name: str) -> str:
     return str(uuid.uuid5(NS, name))
 
 
+# Fixed user IDs shared with main's frontend (frontend/src/api/transfers.ts, auth on main).
+# "recipient" is main's non-login transfer recipient; every holder must be a user here.
+FIXED_USER_IDS = {
+    "admin": "00000000-0000-4000-8000-000000000001", "recipient": "00000000-0000-4000-8000-000000000005",
+    "aarav": "00000000-0000-4000-8000-000000000003", "meera": "00000000-0000-4000-8000-000000000006",
+    "rohan": "00000000-0000-4000-8000-000000000007", "priya": "00000000-0000-4000-8000-000000000008",
+    "vikram": "00000000-0000-4000-8000-000000000009", "ananya": "00000000-0000-4000-8000-000000000010",
+    "neha": "00000000-0000-4000-8000-000000000011", "arjun": "00000000-0000-4000-8000-000000000012",
+}
+
+
+def user_id(key: str) -> str:
+    return FIXED_USER_IDS.get(key) or sid(f"user:{key}")
+
+
 # (seed key, display name, email, role, demo login username). Lenders are fictional institutions.
 USERS = [
     ("meera", "Meera", "meera@demo.tokansh.example", UserRole.ISSUER, "meera"),
@@ -47,7 +62,8 @@ USERS = [
     ("lender", "Axim Bank", "axim-bank@demo.tokansh.example", UserRole.LENDER, "axim-bank"),
     ("real-finance", "Real Finance", "real-finance@demo.tokansh.example", UserRole.LENDER, "real-finance"),
     ("horizon-credit", "Horizon Credit", "horizon-credit@demo.tokansh.example", UserRole.LENDER, "horizon-credit"),
-] + [(key, key.title(), f"{key}@demo.tokansh.example", UserRole.INVESTOR, key)
+] + [("recipient", "Transfer recipient", "recipient@demo.tokansh.example", UserRole.INVESTOR, "recipient")] + [
+    (key, key.title(), f"{key}@demo.tokansh.example", UserRole.INVESTOR, key)
      for key in ("rohan", "priya", "vikram", "ananya", "neha", "arjun")]  # showcase investors (from main)
 
 # Showcase catalogue (adopted from main's seed_showcase.py). Synthetic properties at an illustrative
@@ -94,15 +110,15 @@ def _add(session: Session, model, pk: str, **values) -> bool:
 def seed(session: Session, with_property: bool = False, with_showcase: bool = False) -> dict:
     created = {"users": 0, "reit_holdings": 0, "properties": 0}
     for key, name, email, role, username in USERS:
-        created["users"] += _add(session, m.User, sid(f"user:{key}"), full_name=name, email=email,
+        created["users"] += _add(session, m.User, user_id(key), full_name=name, email=email,
                                  role=role, ledger_identity_ref=username)
     session.flush()
     for key, amount in OPENING_CASH:
         if session.scalar(sa.select(m.DemoCashEntry).filter_by(reference_key=f"seed:{key}")) is None:
-            wallet.move(session, sid(f"user:{key}"), WalletEntryKind.DEMO_FUNDS, amount, f"seed:{key}")
+            wallet.move(session, user_id(key), WalletEntryKind.DEMO_FUNDS, amount, f"seed:{key}")
     for ident, name, qty, cost, value in REITS:
         created["reit_holdings"] += _add(
-            session, m.ReitHolding, sid(f"reit:aarav:{ident}"), investor_id=sid("user:aarav"),
+            session, m.ReitHolding, sid(f"reit:aarav:{ident}"), investor_id=user_id("aarav"),
             reit_identifier=ident, reit_name=name, quantity=qty, purchase_value_minor=cost,
             illustrative_market_value_minor=value, data_source="TokANSH REIT simulator",
             is_simulated=True, observed_at=OBSERVED)
@@ -112,7 +128,7 @@ def seed(session: Session, with_property: bool = False, with_showcase: bool = Fa
                 description="Synthetic demonstration property.", address="Demo Address, Whitefield",
                 city="Bengaluru", country="India", illustrative_valuation_minor=TECHPARK_VALUATION,
                 proposed_supply=TECHPARK_SUPPLY, proposed_issue_price_minor=TECHPARK_UNIT_VALUE,
-                issuer_id=sid("user:meera"), approval_status=PropertyStatus.DRAFT, is_synthetic=True):
+                issuer_id=user_id("meera"), approval_status=PropertyStatus.DRAFT, is_synthetic=True):
             created["properties"] += 1
             session.flush()
             for dtype, name in [(DocumentType.TITLE_DEED, "Title deed (synthetic)"),
@@ -136,7 +152,7 @@ def seed(session: Session, with_property: bool = False, with_showcase: bool = Fa
                         description=desc, size_description=size, risk_profile=risk,
                         address=f"Demo address, {city}", city=city.split(", ")[-1], country="India",
                         illustrative_valuation_minor=valuation, proposed_supply=valuation // SHOWCASE_PRICE,
-                        proposed_issue_price_minor=SHOWCASE_PRICE, issuer_id=sid("user:meera"),
+                        proposed_issue_price_minor=SHOWCASE_PRICE, issuer_id=user_id("meera"),
                         approval_status=PropertyStatus.SUBMITTED, friendly_symbol=symbol, is_synthetic=True):
                 continue
             created["properties"] += 1

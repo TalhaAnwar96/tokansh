@@ -6,7 +6,7 @@ from alembic import command
 
 from app.db.session import make_engine
 from scripts import playbook
-from scripts.seed_demo import seed, sid
+from scripts.seed_demo import seed, sid, user_id
 from sqlalchemy.orm import Session
 from tests.test_schema import _alembic
 
@@ -23,7 +23,7 @@ def run_playbook(tmp_path):
     engine = make_engine(url)
     with Session(engine) as s:
         seed(s)
-    values = {**TX, **BLOCKS, **FIXED, **{k: sid(f"user:{k}") for k in ("meera", "aarav", "lender", "admin")}}
+    values = {**TX, **BLOCKS, **FIXED, **{k: user_id(k) for k in ("meera", "aarav", "lender", "admin")}}
     results = {}
     steps = playbook.load()
     with engine.begin() as conn:

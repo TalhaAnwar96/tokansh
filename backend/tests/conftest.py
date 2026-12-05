@@ -78,7 +78,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.core.config import Settings  # noqa: E402
 from app.main import create_app  # noqa: E402
-from scripts.seed_demo import seed, sid  # noqa: E402
+from scripts.seed_demo import seed, sid, user_id  # noqa: E402
 from tests.fakes.fake_ledger import FakeLedger  # noqa: E402
 
 
@@ -114,8 +114,8 @@ class Actor:
     and a fresh Idempotency-Key per call."""
 
     def __init__(self, client, key):
-        self.client, self.id = client, sid(f"user:{key}")
-        r = client.post("/api/v1/auth/login", json={"username": LOGINS[key], "password": "demo"})
+        self.client, self.id = client, user_id(key)
+        r = client.post("/api/core/v1/auth/login", json={"username": LOGINS[key], "password": "demo"})
         assert r.status_code == 200, r.json()
         self.token = r.json()["data"]["access_token"]
         self.auth = {"Authorization": "Bearer " + self.token}

@@ -254,16 +254,16 @@ def test_interest_quote_rounds_half_up_and_is_paid_first():
 
 
 def test_demo_login_sessions(api, people):
-    r = api.post("/api/v1/auth/login", json={"username": "Nobody", "password": "x"})
+    r = api.post("/api/core/v1/auth/login", json={"username": "Nobody", "password": "x"})
     assert r.status_code == 401 and r.json()["error"]["code"] == "INVALID_CREDENTIALS"
-    assert api.post("/api/v1/auth/login", json={"username": "aarav", "password": ""}).status_code == 422
+    assert api.post("/api/core/v1/auth/login", json={"username": "aarav", "password": ""}).status_code == 422
     aarav = people["aarav"]
-    assert data(aarav.get("/api/v1/auth/me"))["user"]["role"] == "INVESTOR"
+    assert data(aarav.get("/api/core/v1/auth/me"))["user"]["role"] == "INVESTOR"
     forged = api.get(f"{P}/properties", headers={"Authorization": "Bearer not-a-session"})
     assert forged.status_code == 401 and forged.json()["error"]["code"] == "INVALID_SESSION"
     assert api.get(f"{P}/properties", headers={"X-Demo-User-Id": AARAV}).status_code == 401  # old header ignored
-    api.post("/api/v1/auth/logout", headers=aarav.auth)
-    assert aarav.get("/api/v1/auth/me").status_code == 401
+    api.post("/api/core/v1/auth/logout", headers=aarav.auth)
+    assert aarav.get("/api/core/v1/auth/me").status_code == 401
 
 
 def test_demo_login_is_refused_in_production(tmp_path, ledger):
@@ -272,7 +272,7 @@ def test_demo_login_is_refused_in_production(tmp_path, ledger):
     from app.main import create_app
     app = create_app(Settings(database_url=f"sqlite:///{tmp_path / 'p.db'}", app_env="production"), ledger=ledger)
     with TestClient(app) as c:
-        r = c.post("/api/v1/auth/login", json={"username": "aarav", "password": "x"})
+        r = c.post("/api/core/v1/auth/login", json={"username": "aarav", "password": "x"})
         assert r.status_code == 503 and r.json()["error"]["code"] == "AUTH_NOT_CONFIGURED"
 
 

@@ -33,7 +33,7 @@ from app.db.types import utcnow
 from app.ledger.projections import holdings_as_of
 from app.modules.common import get_or_404, user_brief
 
-router = APIRouter(prefix="/api/v1/distributions", tags=["Distributions"])
+router = APIRouter(prefix="/api/core/v1/distributions", tags=["Distributions"])
 ROUNDING = "Floor to paisa; residual paise allocated one each by largest remainder, ties by investor id."
 
 

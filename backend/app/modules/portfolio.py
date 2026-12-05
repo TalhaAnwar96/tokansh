@@ -22,7 +22,7 @@ from app.modules.ledger_reads import ledger_position
 from app.modules import wallet
 from app.modules.marketplace import order_view
 
-router = APIRouter(prefix="/api/v1/portfolios", tags=["Portfolio"])
+router = APIRouter(prefix="/api/core/v1/portfolios", tags=["Portfolio"])
 
 
 def _owner(db: Session, user_id: str, viewer: m.User) -> m.User:

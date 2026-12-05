@@ -18,7 +18,7 @@ from app.modules.common import get_or_404
 from app.modules.ledger_reads import check_available, ledger_position
 from app.modules.marketplace import submit_transfer
 
-router = APIRouter(prefix="/api/v1/ansh/transfers", tags=["ANSH transfers"])
+router = APIRouter(prefix="/api/core/v1/ansh/transfers", tags=["ANSH transfers"])
 
 
 class TransferIn(BaseModel):

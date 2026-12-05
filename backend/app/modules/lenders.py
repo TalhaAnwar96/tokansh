@@ -65,7 +65,7 @@ def offer_view(o: Offer, settings: Settings) -> dict:
             "tenures_months": list(o.tenures_months)}
 
 
-router = APIRouter(prefix="/api/v1/financing", tags=["Collateral and financing"])
+router = APIRouter(prefix="/api/core/v1/financing", tags=["Collateral and financing"])
 
 
 @router.get("/lenders")

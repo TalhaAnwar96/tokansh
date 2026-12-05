@@ -24,7 +24,7 @@ from app.ledger.port import LedgerPort
 from app.ledger.projections import apply_deltas, delta
 from app.modules.common import get_or_404, user_brief
 
-router = APIRouter(prefix="/api/v1/ansh/issuances", tags=["ANSH issuance"])
+router = APIRouter(prefix="/api/core/v1/ansh/issuances", tags=["ANSH issuance"])
 
 
 class IssuanceIn(BaseModel):

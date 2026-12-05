@@ -70,7 +70,7 @@ def user_view(u: m.User) -> dict:
 
 
 def build_router(get_db, current_user):
-    router = APIRouter(prefix="/api/v1/auth", tags=["Demo authentication"])
+    router = APIRouter(prefix="/api/core/v1/auth", tags=["Demo authentication"])
 
     @router.post("/login")
     def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
