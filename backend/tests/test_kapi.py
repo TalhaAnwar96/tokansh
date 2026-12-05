@@ -279,3 +279,27 @@ def test_secondary_sale_and_wallet_actions(api, ledger):
     replay = priya.post("/demo-wallet/fund", {"amount_minor": "12345"}, key="same")
     assert priya.post("/demo-wallet/fund", {"amount_minor": "12345"}, key="same").json()["data"] == replay.json()["data"]
     assert Client(api, "axim-bank").get("/demo-wallet").status_code == 403
+
+
+# ---------------------------------------------------------------- portfolio
+
+def test_portfolio_reads_drunix_and_reservations(api, ledger):
+    ledger.hex_tx = True
+    meera, prop, _ = issued_property(api)
+    draft = meera.post("/properties", {**OAK, "name": "Green Acres Farmland", "valuation": "8500000",
+                                       "proposed_supply": 8500}).json()["data"]  # not registered: not an asset yet
+    offer = meera.post("/marketplace/offerings", {"property_id": prop["id"], "quantity": 1000}).json()["data"]
+    rohan = Client(api, "rohan")
+    rohan.post("/marketplace/purchases", {"offering_id": offer["id"], "quantity": 300})
+    rohan.post("/marketplace/offerings", {"property_id": prop["id"], "quantity": 100})
+    pf = parse("properties", "parsePortfolio", rohan.get("/portfolio").json()["data"], rohan.session["user_id"])
+    assert [i["property_id"] for i in pf["items"]] == [prop["id"]] and draft["id"] not in str(pf)
+    item = pf["items"][0]
+    assert (item["owned_units"], item["offering_committed_units"], item["transferable_units"]) == (300, 100, 200)
+    assert item["issuance_status"] == "ISSUED" and item["ansh_symbol"] == "ANSH-OAK"
+    assert pf["aggregate"] == {"status": "COMPLETE", "observed_property_count": 1,
+                               "total_indicative_value_minor": "30000000", "valuation_basis": "INITIAL_ISSUE_PRICE"}
+    ledger.available = False  # DRUNIX down: reported as unavailable, never guessed
+    down = parse("properties", "parsePortfolio", rohan.get("/portfolio").json()["data"], rohan.session["user_id"])
+    assert down["aggregate"]["status"] == "UNAVAILABLE" and down["items"][0]["owned_units"] is None
+    assert Client(api, "axim-bank").get("/portfolio").status_code == 403

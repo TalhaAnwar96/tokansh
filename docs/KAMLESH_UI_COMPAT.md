@@ -58,6 +58,6 @@ supply) and runs the normal DRUNIX registration through the executor.
 | POST /ansh/transfers, GET …/{id}[/status], POST …/{id}/reconcile, GET /ansh/balances/{p}/{h} | transfers + executor + main_operations | DONE |
 | /demo-wallet, /demo-wallet/activity, /demo-wallet/{action} | wallet | DONE |
 | /marketplace/offerings (+ /{id}, /{id}/close), /marketplace/purchases (+ /{id}, /reconcile) | listings + main_operations + executor | DONE |
-| GET /portfolio | positions + live balances | TODO |
+| GET /portfolio | live DRUNIX reads + reservations | DONE |
 | /financing/lenders, /eligibility/{p}, /applications, /applications/{id}/{action} | pledges + loans | TODO |
 | /distributions, /collateral/pledges, /marketplace/orders (older pages) | existing routes | check |
