@@ -372,3 +372,32 @@ def test_replays_report_the_current_state_as_on_main(api, ledger):
     rohan.post(f"/ansh/transfers/{pending['operation_id']}/reconcile")
     assert rohan.post("/ansh/transfers", send, key="t-1").json()["data"]["state"] == "COMMITTED_VALID"
     assert len([c for c in ledger.calls if c == ("submit", "transfer")]) == 2  # the purchase + this one, once
+
+
+def run_operator_script(api, ledger, monkeypatch, property_id):
+    """scripts/register_property.py main() wired to the test database and the TEST-ONLY ledger."""
+    import sys
+    import scripts.register_property as script
+    monkeypatch.setattr(script, "GatewayLedgerClient", lambda settings: ledger)
+    monkeypatch.setattr(script, "init_engine", lambda url: api.app.state.engine)
+    monkeypatch.setattr(sys, "argv", ["register_property", property_id])
+    return script.main()
+
+
+def test_operator_script_resumes_after_a_failed_or_unknown_registration(api, ledger, monkeypatch):
+    meera = Client(api, "meera")
+    prop = meera.post("/properties", OAK).json()["data"]
+    ledger.available = False  # first run: gateway down, approved off-chain but not registered
+    assert run_operator_script(api, ledger, monkeypatch, prop["id"]) == 1
+    assert meera.get(f"/properties/{prop['id']}").json()["data"]["ledger_registration_status"] == "NOT_REGISTERED"
+    ledger.available = True
+    ledger.next_outcome["registration"] = "SUBMIT_UNKNOWN"  # second run: submitted, outcome unknown
+    assert run_operator_script(api, ledger, monkeypatch, prop["id"]) == 1
+    submitted = len(ledger.submitted)
+    assert run_operator_script(api, ledger, monkeypatch, prop["id"]) == 1  # still unknown: kept, not resubmitted
+    ledger.hide_status = False  # DRUNIX answers the commit-status query again
+    # next run: the unknown outcome is read back from DRUNIX, never resubmitted
+    assert run_operator_script(api, ledger, monkeypatch, prop["id"]) == 0
+    assert len(ledger.submitted) == submitted
+    assert meera.get(f"/properties/{prop['id']}").json()["data"]["ledger_registration_status"] == "REGISTERED"
+    assert run_operator_script(api, ledger, monkeypatch, prop["id"]) == 0  # already registered: no-op

@@ -100,6 +100,8 @@ API at `/api/v1` (see [docs/KAMLESH_UI_COMPAT.md](docs/KAMLESH_UI_COMPAT.md)); i
 - Optional showcase catalogue: `python -m scripts.seed_demo --with-showcase`, then
   `python -m scripts.seed_showcase --apply --allow-live-writes` (main's script) (fixed property IDs: use a ledger
   that has not registered them before).
+  On Render (where only Render can reach the gateway), set `SEED_SHOWCASE_ON_START=1` for one deploy instead;
+  the logs end with `SHOWCASE_SEED: DONE` or `SHOWCASE_SEED: FAILED`. Re-running resumes; nothing is duplicated.
 
 ## Explore the demo
 

@@ -2,7 +2,9 @@
 # Free instances sleep after ~15 minutes idle and their disk is not persistent.
 # To keep data across restarts set DATABASE_URL to a PostgreSQL database (e.g. a free Neon
 # project); without it the SQLite demo database is recreated (empty + demo users) on each restart.
-# DRUNIX_GATEWAY_URL is not set, so ledger operations fail safely with LEDGER_UNAVAILABLE.
+# Without DRUNIX_GATEWAY_URL, ledger operations fail safely with LEDGER_UNAVAILABLE.
+# To load main's showcase onto a fresh ledger once, add SEED_SHOWCASE_ON_START=1 for one deploy, wait for
+# "SHOWCASE_SEED: DONE" in the logs, then remove it (see backend/scripts/start.sh).
 services:
   - type: web
     name: tokansh-api
