@@ -166,3 +166,29 @@ def test_gateway_host_must_be_loopback_or_explicitly_allowed():
     for bad in ("http://gateway:8001/v1", "http://user@gateway:8001", "http://gateway:8001?x=1", "ftp://gateway:8001",
                 "http://gateway:99999"):
         assert not ok_(bad, ("gateway",)), bad
+
+
+def test_reads_fail_fast_after_gateway_unreachable(monkeypatch):
+    """One unreachable gateway must not make every read on a screen wait for its own timeout."""
+    import app.ledger.gateway_client as gc
+    calls = []
+
+    def down(request):
+        calls.append(request.url.path)
+        raise httpx.ConnectTimeout("no route", request=request)
+
+    c = client(down)
+    with pytest.raises(LedgerUnavailable):
+        c.get_issuance_state(CMD["property_id"])
+    for _ in range(5):
+        with pytest.raises(LedgerUnavailable):
+            c.get_position(CMD["property_id"], "u")
+    assert c.health()["status"] == "UNAVAILABLE"
+    assert len(calls) == 1  # only the first read reached the network
+    with pytest.raises(LedgerUnavailable):  # writes are never short-circuited
+        c.prepare("issuance", CMD)
+    assert len(calls) == 2
+    monkeypatch.setattr(gc.time, "monotonic", lambda: 1e12)  # cooldown over: reads try again
+    with pytest.raises(LedgerUnavailable):
+        c.get_position(CMD["property_id"], "u")
+    assert len(calls) == 3

@@ -16,6 +16,7 @@ import hashlib
 import json
 import logging
 import re
+import time
 from typing import Any
 
 import httpx
@@ -65,11 +66,18 @@ def _unique(pairs):
     return out
 
 
+CONNECT_TIMEOUT = 3.0  # seconds to open a connection; the overall timeout still applies
+READ_COOLDOWN = 15.0  # seconds reads fail fast after the gateway was unreachable
+
+
 class GatewayLedgerClient:
     def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None):
         self.settings = settings
-        self._client = httpx.Client(timeout=settings.drunix_timeout_seconds, transport=transport,
+        t = settings.drunix_timeout_seconds
+        self._client = httpx.Client(timeout=httpx.Timeout(t, connect=min(t, CONNECT_TIMEOUT)), transport=transport,
                                     trust_env=False, follow_redirects=False)
+        self._reads_down_until = 0.0  # monotonic time; see _read
+        self._reads_down_cause = ""
 
     # ------------------------------------------------------------ configuration
     def _config_problem(self) -> str | None:
@@ -119,6 +127,24 @@ class GatewayLedgerClient:
             if not isinstance(data, dict):
                 raise ValueError("gateway response is not an object")
             return resp.status_code, data
+
+    def _read(self, path: str) -> tuple[int, dict]:
+        """A read-only gateway call that fails fast while the gateway is known to be unreachable.
+
+        One screen can need many reads (the portfolio reads every property), so after a network
+        failure further reads are refused for READ_COOLDOWN seconds instead of each waiting for its
+        own timeout. Only evaluate-style reads are short-circuited; writes always reach the gateway.
+        """
+        if time.monotonic() < self._reads_down_until:
+            raise httpx.ConnectError(f"gateway unreachable moments ago ({self._reads_down_cause}); retrying shortly")
+        try:
+            result = self._call("GET", path)
+        except httpx.TransportError as exc:
+            self._reads_down_until = time.monotonic() + READ_COOLDOWN
+            self._reads_down_cause = type(exc).__name__
+            raise
+        self._reads_down_until = 0.0
+        return result
 
     # ------------------------------------------------------------ writes
     def prepare(self, kind: str, command: dict) -> dict:
@@ -194,7 +220,7 @@ class GatewayLedgerClient:
         """Owned units from GetBalance. The chaincode has no pledge records yet, so pledged is 0."""
         self._require()
         try:
-            status, frame = self._call("GET", f"balances/{property_id}/{holder_id}")
+            status, frame = self._read(f"balances/{property_id}/{holder_id}")
         except (httpx.HTTPError, ValueError) as exc:
             raise LedgerUnavailable(f"DRUNIX balance read failed ({type(exc).__name__}).") from exc
         if status == 404:
@@ -210,7 +236,7 @@ class GatewayLedgerClient:
         """GetIssuanceState through the gateway; None when the property is not registered on DRUNIX."""
         self._require()
         try:
-            status, frame = self._call("GET", f"issuance-state/{property_id}")
+            status, frame = self._read(f"issuance-state/{property_id}")
         except (httpx.HTTPError, ValueError) as exc:
             raise LedgerUnavailable(f"DRUNIX issuance-state read failed ({type(exc).__name__}).") from exc
         if status == 404:
@@ -228,7 +254,7 @@ class GatewayLedgerClient:
         if problem:
             return {"status": "UNAVAILABLE", "detail": problem}
         try:
-            status, frame = self._call("GET", "contract-info")
+            status, frame = self._read("contract-info")
         except (httpx.HTTPError, ValueError) as exc:
             return {"status": "UNAVAILABLE", "detail": f"Gateway unreachable ({type(exc).__name__})."}
         info = frame.get("data") if status == 200 else None
