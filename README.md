@@ -94,6 +94,8 @@ API at `/api/v1` (see [docs/KAMLESH_UI_COMPAT.md](docs/KAMLESH_UI_COMPAT.md)); i
 
 - Frontend settings: `VITE_API_MODE=real` and `VITE_API_BASE_URL=<backend URL>` (otherwise the UI runs
   in preview mode with scripted data).
+  Optional `VITE_API_TIMEOUT_MS` (5000-120000, default 15000): e.g. `60000` lets the first request wait for a
+  sleeping Render free instance to start instead of timing out.
 - Register a created property on DRUNIX (main's operator step):
   `cd backend && python -m scripts.register_property <property_id>`.
 - Issuance is not in main's UI: call `POST /api/v1/ansh/issuances` as the issuer (as main's scripts do).

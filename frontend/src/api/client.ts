@@ -35,6 +35,14 @@ export function apiConfiguration(env:{VITE_API_MODE?:string;VITE_API_BASE_URL?:s
  return {mode,baseUrl,configured:mode==='real'&&baseUrl.length>0};
 }
 
+/** Request timeout from VITE_API_TIMEOUT_MS (5,000-120,000 ms); 15 s when unset or invalid.
+ * A longer limit lets the first request wait for a sleeping free-tier backend to start. */
+export function requestTimeout(env:{VITE_API_TIMEOUT_MS?:string}):number {
+ const raw=(env.VITE_API_TIMEOUT_MS||'').trim();
+ const value=/^[0-9]+$/.test(raw)?Number(raw):NaN;
+ return value>=5000&&value<=120000?value:15000;
+}
+
 export class RequestError extends Error {
  readonly status:number;
  readonly code:string;

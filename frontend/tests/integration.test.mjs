@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {QueryClient,MutationObserver,QueryObserver} from '@tanstack/react-query';
-import {apiConfiguration,createRequest,RequestError,errorFeedback} from '../src/api/client.ts';
+import {apiConfiguration,createRequest,RequestError,errorFeedback,requestTimeout} from '../src/api/client.ts';
 import {parseSystemStatus,componentStatus} from '../src/api/systemStatus.ts';
 import {previewData,screenIntegrated,submitAction,confirmReview,createSubmissionGuard,checkSubmissionResult} from '../src/app/integration.ts';
 import {phases} from '../src/demo/scenario.ts';
@@ -258,4 +258,11 @@ test('request forwards body and operation idempotency header unchanged',async()=
  });
  assert.deepEqual(await request('/operation',{method:'POST',body:{quantity:500},idempotencyKey:'operation-key'}),{status:'SUBMITTED'});
  assert.match(errorFeedback(new RequestError(403,'INSUFFICIENT_PERMISSIONS','Forbidden')),/permissions/);
+});
+
+test('request timeout is configurable within safe bounds',()=>{
+ assert.equal(requestTimeout({}),15000);
+ assert.equal(requestTimeout({VITE_API_TIMEOUT_MS:'60000'}),60000);
+ assert.equal(requestTimeout({VITE_API_TIMEOUT_MS:' 60000 '}),60000);
+ for(const bad of ['abc','1000','999999','-5','60s','']) assert.equal(requestTimeout({VITE_API_TIMEOUT_MS:bad}),15000);
 });
